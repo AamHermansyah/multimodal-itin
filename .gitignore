@@ -1,0 +1,21 @@
+# =====================
+# Python virtual env
+# =====================
+venv/
+.venv/
+env/
+ENV/
+
+# =====================
+# Python cache files
+# =====================
+__pycache__/
+*.py[cod]
+*$py.class
+
+# =====================
+# Dataset folders (ignore large/raw data)
+# =====================
+Dataset/Bottom/
+Dataset/Images/
+Dataset

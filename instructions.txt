@@ -1,0 +1,20 @@
+# Activate venv
+venv\Scripts\activate
+
+# Install PyTorch CUDA
+pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+
+# Install library
+pip install -r requirements.txt
+
+# Extract region features
+python extract_regions.py --dataset_dir "./Dataset" --k 36 --score_thresh 0.2
+
+# Train ITIN model
+python train_itin.py --epochs 10 --batch_size 16
+
+# Predict
+python predict.py
+
+# Evaluate
+python evaluate_model.py

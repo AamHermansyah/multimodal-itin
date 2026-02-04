@@ -260,147 +260,6 @@ class GatedFusionNew(nn.Module):
 
 
 # -------------------------
-# Global-Local Alignment Modules
-# -------------------------
-
-class GlobalCrossModalAlignment(nn.Module):
-    """
-    Global-level cross-modal alignment between holistic image and sentence representations.
-    
-    Unlike local alignment (region-word), this operates on:
-    - Pooled image representation [B, img_dim]
-    - Sentence-level text representation [B, txt_dim]
-    
-    This helps when text doesn't explicitly describe visual regions.
-    Uses bilinear interaction to capture multiplicative cross-modal relationships.
-    """
-    def __init__(self, img_dim: int, txt_dim: int, out_dim: int, dropout: float = 0.1):
-        super().__init__()
-        # Project to common space
-        self.img_proj = nn.Linear(img_dim, out_dim)
-        self.txt_proj = nn.Linear(txt_dim, out_dim)
-        
-        # Cross-modal interaction via bilinear attention
-        self.bilinear = nn.Bilinear(out_dim, out_dim, out_dim)
-        
-        # Gating mechanism to control fusion
-        self.gate_fc = nn.Sequential(
-            nn.Linear(out_dim * 3, out_dim),
-            nn.ReLU(inplace=True),
-            nn.Linear(out_dim, 1),
-            nn.Sigmoid()
-        )
-        
-        # Output projection
-        self.out_proj = nn.Linear(out_dim * 2, out_dim)
-        self.dropout = nn.Dropout(dropout)
-        self.layer_norm = nn.LayerNorm(out_dim)
-        
-        self._init_weights()
-        
-    def _init_weights(self):
-        for m in self.modules():
-            if isinstance(m, nn.Linear):
-                nn.init.xavier_uniform_(m.weight)
-                if m.bias is not None:
-                    nn.init.zeros_(m.bias)
-        
-    def forward(self, img_global: torch.Tensor, txt_global: torch.Tensor) -> torch.Tensor:
-        """
-        Args:
-            img_global: [B, img_dim] - holistic image representation (e.g., from ResNet18)
-            txt_global: [B, txt_dim] - sentence-level representation (e.g., from BiGRU)
-        Returns:
-            global_fused: [B, out_dim] - globally aligned multimodal representation
-        """
-        # Project to common space
-        img_proj = self.img_proj(img_global)  # [B, out_dim]
-        txt_proj = self.txt_proj(txt_global)  # [B, out_dim]
-        
-        # Bilinear interaction captures multiplicative relationships
-        interaction = self.bilinear(img_proj, txt_proj)  # [B, out_dim]
-        interaction = self.dropout(interaction)
-        
-        # Compute relevance gate: how much global alignment matters
-        gate_input = torch.cat([img_proj, txt_proj, interaction], dim=-1)
-        gate = self.gate_fc(gate_input)  # [B, 1]
-        
-        # Gated fusion: combine projected features with interaction
-        fused = torch.cat([img_proj, txt_proj], dim=-1)
-        fused = self.out_proj(fused) * gate + interaction * (1 - gate)
-        
-        return self.layer_norm(fused)
-
-
-class LocalGlobalFusion(nn.Module):
-    """
-    Adaptively combines local (region-word) and global (image-sentence) alignments.
-    
-    Uses attention mechanism to determine the optimal balance based on input characteristics.
-    Returns both the fused features and the alignment weights for visualization.
-    """
-    def __init__(self, dim: int, dropout: float = 0.1):
-        super().__init__()
-        
-        # Learnable importance weights via attention
-        self.local_importance = nn.Sequential(
-            nn.Linear(dim, dim // 4),
-            nn.ReLU(inplace=True),
-            nn.Linear(dim // 4, 1)
-        )
-        self.global_importance = nn.Sequential(
-            nn.Linear(dim, dim // 4),
-            nn.ReLU(inplace=True),
-            nn.Linear(dim // 4, 1)
-        )
-        
-        # Final projection
-        self.fusion_proj = nn.Linear(dim * 2, dim)
-        self.layer_norm = nn.LayerNorm(dim)
-        self.dropout = nn.Dropout(dropout)
-        
-        self._init_weights()
-        
-    def _init_weights(self):
-        for m in self.modules():
-            if isinstance(m, nn.Linear):
-                nn.init.xavier_uniform_(m.weight)
-                if m.bias is not None:
-                    nn.init.zeros_(m.bias)
-        
-    def forward(self, local_feat: torch.Tensor, global_feat: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-        """
-        Args:
-            local_feat: [B, D] - from local region-word alignment
-            global_feat: [B, D] - from global image-sentence alignment
-        Returns:
-            fused: [B, D] - adaptively combined features
-            weights: [B, 2] - [local_weight, global_weight] for visualization
-        """
-        # Compute importance scores
-        local_score = self.local_importance(local_feat)   # [B, 1]
-        global_score = self.global_importance(global_feat) # [B, 1]
-        
-        # Softmax to get normalized weights
-        scores = torch.cat([local_score, global_score], dim=-1)  # [B, 2]
-        weights = F.softmax(scores, dim=-1)  # [B, 2]
-        
-        # Weighted combination
-        weighted_local = local_feat * weights[:, 0:1]
-        weighted_global = global_feat * weights[:, 1:2]
-        
-        # Concatenate and project
-        combined = torch.cat([weighted_local, weighted_global], dim=-1)
-        fused = self.fusion_proj(combined)
-        fused = self.dropout(fused)
-        
-        # Residual connection with local (preserve local information)
-        fused = self.layer_norm(fused + local_feat)
-        
-        return fused, weights
-
-
-# -------------------------
 # Final classifier (matches "catNet" idea)
 # -------------------------
 
@@ -415,16 +274,11 @@ class ITINConfig:
     dropout: float = 0.1
     w_img_branch: float = 0.2    # weight of (fused + global_image) branch
     w_txt_branch: float = 0.8    # weight of (fused + text_context) branch
-    
-    # Global-Local alignment settings
-    use_global_alignment: bool = True      # Enable/disable global-local alignment
-    global_img_dim: int = 512              # ResNet18 global feature dimension
 
 
 class ITINEmotionClassifier(nn.Module):
     """
-    End-to-end classifier (except region extraction) with Global-Local Alignment.
-    
+    End-to-end classifier (except region extraction).
     Inputs:
       region_feats: [B, R, img_dim]
       input_ids:    [B, T]
@@ -432,52 +286,31 @@ class ITINEmotionClassifier(nn.Module):
       image_tensor: [B, 3, 224, 224]
     Output:
       logits: [B, num_classes]
-      alignment_weights: [B, 2] (local_weight, global_weight) - only if use_global_alignment=True
     """
     def __init__(self, cfg: ITINConfig, bert: nn.Module, resnet18: nn.Module):
         super().__init__()
         self.cfg = cfg
 
-        # Existing encoders
         self.img_enc = EncoderImagePrecomp(cfg.img_dim, cfg.embed_size)
         self.txt_enc = BERTGRUContext(
             bert=bert, hidden_dim=cfg.hidden_dim, n_layers=1, bidirectional=True,
             dropout=cfg.dropout, freeze_bert=cfg.freeze_bert
         )
-        
-        # Local alignment (region <-> word)
-        self.local_fuser = GatedFusionNew(dim=cfg.embed_size, dropout=cfg.dropout)
-        
-        # Global image encoder
-        self.img_global = ImageGlobalEncoder(resnet18)
-        
-        # Global-Local alignment modules (NEW)
-        if cfg.use_global_alignment:
-            self.global_aligner = GlobalCrossModalAlignment(
-                img_dim=cfg.global_img_dim,   # 512 from ResNet18
-                txt_dim=cfg.hidden_dim,        # 1024 from BiGRU
-                out_dim=cfg.embed_size,        # 1024
-                dropout=cfg.dropout
-            )
-            self.local_global_fusion = LocalGlobalFusion(
-                dim=cfg.embed_size, 
-                dropout=cfg.dropout
-            )
+        self.fuser = GatedFusionNew(dim=cfg.embed_size, dropout=cfg.dropout)
 
-        # Classification heads
-        fused_dim = cfg.embed_size
-        
-        # branch A: fused + global image -> logits
+        self.img_global = ImageGlobalEncoder(resnet18)
+
+        # branch A: fused (1024) + global image (512) -> 1536 -> 64 -> C
         self.fc_img = nn.Sequential(
-            nn.Linear(fused_dim + cfg.global_img_dim, 64),
+            nn.Linear(cfg.embed_size + 512, 64),
             nn.ReLU(inplace=True),
             nn.Dropout(cfg.dropout),
             nn.Linear(64, cfg.num_classes),
         )
 
-        # branch B: fused + text ctx -> logits
+        # branch B: fused (1024) + text ctx (1024) -> 2048 -> 64 -> C
         self.fc_txt = nn.Sequential(
-            nn.Linear(fused_dim + cfg.hidden_dim, 64),
+            nn.Linear(cfg.embed_size + cfg.hidden_dim, 64),
             nn.ReLU(inplace=True),
             nn.Dropout(cfg.dropout),
             nn.Linear(64, cfg.num_classes),
@@ -486,53 +319,21 @@ class ITINEmotionClassifier(nn.Module):
     def forward(self, region_feats: torch.Tensor,
                 input_ids: torch.Tensor,
                 attention_mask: Optional[torch.Tensor],
-                image_tensor: torch.Tensor,
-                return_alignment_weights: bool = False):
-        """
-        Forward pass with optional alignment weight output for visualization.
-        
-        Args:
-            region_feats: [B, R, img_dim] - precomputed region features
-            input_ids: [B, T] - tokenized text
-            attention_mask: [B, T] - attention mask for text
-            image_tensor: [B, 3, 224, 224] - original image for global context
-            return_alignment_weights: if True, also return local/global alignment weights
-            
-        Returns:
-            logits: [B, num_classes]
-            alignment_weights: [B, 2] (optional) - [local_weight, global_weight]
-        """
-        # Encode regions
-        img_seq = self.img_enc(region_feats)  # [B, R, 1024]
-        
-        # Encode text + get sentence context
-        txt_seq, txt_ctx = self.txt_enc(input_ids, attention_mask)  # [B, T, 1024], [B, 1024]
-        
-        # Local alignment (region <-> word)
-        local_fused, _ = self.local_fuser(img_seq, txt_seq)  # [B, 1024]
-        
-        # Global image context
-        img_ctx = self.img_global(image_tensor)  # [B, 512]
-        
-        # Global-Local alignment (NEW)
-        alignment_weights = None
-        if self.cfg.use_global_alignment:
-            # Global cross-modal alignment
-            global_fused = self.global_aligner(img_ctx, txt_ctx)  # [B, 1024]
-            
-            # Adaptively fuse local and global alignments
-            fused, alignment_weights = self.local_global_fusion(local_fused, global_fused)
-        else:
-            fused = local_fused
-        
-        # Classification branches
+                image_tensor: torch.Tensor) -> torch.Tensor:
+
+        # region embedding sequence
+        img_seq = self.img_enc(region_feats)               # [B, R, 1024]
+        # token embedding sequence + text context
+        txt_seq, txt_ctx = self.txt_enc(input_ids, attention_mask)  # [B, T, 1024], [B,1024]
+        # ITIN fusion: outputs two summaries; we follow your demo and use out_img as "fused"
+        out_img, _ = self.fuser(img_seq, txt_seq)          # [B,1024]
+        fused = out_img
+
+        # global image context
+        img_ctx = self.img_global(image_tensor)            # [B,512]
+
         logits_img = self.fc_img(torch.cat([fused, img_ctx], dim=-1))
         logits_txt = self.fc_txt(torch.cat([fused, txt_ctx], dim=-1))
-        
-        # Weighted combination of branches
-        logits = self.cfg.w_img_branch * logits_img + self.cfg.w_txt_branch * logits_txt
-        
-        if return_alignment_weights and alignment_weights is not None:
-            return logits, alignment_weights
-        return logits
 
+        logits = self.cfg.w_img_branch * logits_img + self.cfg.w_txt_branch * logits_txt
+        return logits

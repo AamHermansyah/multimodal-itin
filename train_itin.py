@@ -512,10 +512,6 @@ def main():
                     help='Use automatic mixed precision (default: True)')
     ap.add_argument("--no_amp", dest="amp", action="store_false",
                     help='Disable automatic mixed precision')
-    ap.add_argument("--global_alignment", action="store_true", default=True,
-                    help='Use global-local alignment (default: True)')
-    ap.add_argument("--no_global_alignment", dest="global_alignment", action="store_false",
-                    help='Disable global alignment for lower memory usage')
     args = ap.parse_args()
 
     # Print GPU information
@@ -576,12 +572,10 @@ def main():
         max_len=args.max_len,
         num_classes=args.num_classes,
         freeze_bert=args.freeze_bert,
-        dropout=args.dropout,
-        use_global_alignment=args.global_alignment,
-        global_img_dim=512
+        dropout=args.dropout
     )
     model = ITINEmotionClassifier(cfg, bert=bert, resnet18=resnet18).to(device)
-    print(f"ITIN model initialized! (Global Alignment: {'Enabled' if args.global_alignment else 'Disabled'})")
+    print("ITIN model initialized!")
 
     # count trainable parameters
     trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)

@@ -41,7 +41,6 @@ from torchvision import transforms
 from PIL import Image
 from torchvision.transforms import functional as TF
 from transformers import BertTokenizer, BertModel
-import matplotlib.pyplot as plt
 
 from itin_model import ITINConfig, ITINEmotionClassifier
 
@@ -198,10 +197,7 @@ def load_text_from_file(txt_path: Path) -> str:
 
 @torch.no_grad()
 def predict_sample(model, region_feats, input_ids, attn_mask, img_tensor, device, class_names):
-    """
-    Predict emotion for a single sample.
-    Returns: pred_class, confidence, all_probs, alignment_weights (or None)
-    """
+    """Predict emotion for a single sample."""
     model.eval()
     
     region_feats = region_feats.unsqueeze(0).to(device)
@@ -209,18 +205,7 @@ def predict_sample(model, region_feats, input_ids, attn_mask, img_tensor, device
     attn_mask = attn_mask.unsqueeze(0).to(device)
     img_tensor = img_tensor.unsqueeze(0).to(device)
     
-    # Check if model supports global alignment and get weights
-    alignment_weights = None
-    if hasattr(model.cfg, 'use_global_alignment') and model.cfg.use_global_alignment:
-        output = model(region_feats, input_ids, attn_mask, img_tensor, return_alignment_weights=True)
-        if isinstance(output, tuple):
-            logits, alignment_weights = output
-            alignment_weights = alignment_weights[0].cpu().numpy()  # [2] local, global weights
-        else:
-            logits = output
-    else:
-        logits = model(region_feats, input_ids, attn_mask, img_tensor)
-    
+    logits = model(region_feats, input_ids, attn_mask, img_tensor)
     probs = torch.softmax(logits, dim=1)
     
     pred_idx = torch.argmax(probs, dim=1).item()
@@ -230,72 +215,7 @@ def predict_sample(model, region_feats, input_ids, attn_mask, img_tensor, device
     # Get all class probabilities
     all_probs = {class_names[i]: probs[0, i].item() for i in range(len(class_names))}
     
-    return pred_class, confidence, all_probs, alignment_weights
-
-
-def visualize_alignment_weights(results: List[Dict], save_path: Path):
-    """
-    Visualize local vs global alignment weights for all predictions.
-    Creates a bar chart showing the contribution of each alignment type.
-    """
-    # Filter results that have alignment weights
-    results_with_weights = [r for r in results if r.get("alignment_weights") is not None]
-    
-    if not results_with_weights:
-        print("  [INFO] No alignment weights to visualize (model may not use global alignment)")
-        return
-    
-    n_samples = len(results_with_weights)
-    
-    fig, axes = plt.subplots(1, 2, figsize=(14, max(4, n_samples * 0.4)))
-    
-    # Extract data
-    files = [r["file"] for r in results_with_weights]
-    local_weights = [r["alignment_weights"][0] for r in results_with_weights]
-    global_weights = [r["alignment_weights"][1] for r in results_with_weights]
-    
-    # Plot 1: Horizontal bar chart per sample
-    y_pos = np.arange(n_samples)
-    bar_height = 0.35
-    
-    axes[0].barh(y_pos - bar_height/2, local_weights, bar_height, label='Local (Region-Word)', color='#3498db', alpha=0.8)
-    axes[0].barh(y_pos + bar_height/2, global_weights, bar_height, label='Global (Image-Sentence)', color='#e74c3c', alpha=0.8)
-    
-    axes[0].set_yticks(y_pos)
-    axes[0].set_yticklabels(files, fontsize=9)
-    axes[0].set_xlabel('Weight', fontsize=11)
-    axes[0].set_title('Local vs Global Alignment Weights per Sample', fontsize=12, fontweight='bold')
-    axes[0].legend(loc='lower right')
-    axes[0].set_xlim(0, 1)
-    axes[0].grid(True, axis='x', alpha=0.3)
-    
-    # Plot 2: Average alignment distribution
-    avg_local = np.mean(local_weights)
-    avg_global = np.mean(global_weights)
-    
-    colors = ['#3498db', '#e74c3c']
-    labels = ['Local\n(Region-Word)', 'Global\n(Image-Sentence)']
-    values = [avg_local, avg_global]
-    
-    bars = axes[1].bar(labels, values, color=colors, alpha=0.8, edgecolor='black', linewidth=1.2)
-    
-    # Add value labels on bars
-    for bar, val in zip(bars, values):
-        axes[1].text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.02,
-                     f'{val:.2%}', ha='center', va='bottom', fontsize=12, fontweight='bold')
-    
-    axes[1].set_ylabel('Average Weight', fontsize=11)
-    axes[1].set_title('Average Alignment Distribution', fontsize=12, fontweight='bold')
-    axes[1].set_ylim(0, 1.15)
-    axes[1].grid(True, axis='y', alpha=0.3)
-    
-    plt.tight_layout()
-    plt.savefig(save_path, dpi=150, bbox_inches='tight')
-    plt.close()
-    
-    print(f"  → Alignment visualization saved to: {save_path}")
-    print(f"     Average Local Weight:  {avg_local:.2%}")
-    print(f"     Average Global Weight: {avg_global:.2%}")
+    return pred_class, confidence, all_probs
 
 
 def main():
@@ -385,14 +305,7 @@ def main():
     cfg_dict = checkpoint["cfg"]
     class_names = checkpoint["classes"]
     
-    # Backward compatibility: add default values for new config fields
-    if "use_global_alignment" not in cfg_dict:
-        cfg_dict["use_global_alignment"] = False  # Old models don't have this
-        cfg_dict["global_img_dim"] = 512
-        print("  [INFO] Loading legacy checkpoint (no global alignment)")
-    
     print(f"  Classes: {class_names}")
-    print(f"  Global-Local Alignment: {'Enabled' if cfg_dict.get('use_global_alignment', False) else 'Disabled'}")
     
     # Load tokenizer and base models
     tokenizer = BertTokenizer.from_pretrained("bert-base-uncased")
@@ -401,26 +314,7 @@ def main():
     
     cfg = ITINConfig(**cfg_dict)
     model = ITINEmotionClassifier(cfg, bert=bert, resnet18=resnet18).to(device)
-    
-    # Handle potential missing keys for backward compatibility
-    state_dict = checkpoint["state_dict"]
-    model_state = model.state_dict()
-    
-    # Check for key mismatches (old 'fuser' vs new 'local_fuser')
-    if "fuser.img_key_fc.weight" in state_dict and "local_fuser.img_key_fc.weight" not in state_dict:
-        # Rename old keys to new format
-        new_state_dict = {}
-        for key, value in state_dict.items():
-            if key.startswith("fuser."):
-                new_key = key.replace("fuser.", "local_fuser.", 1)
-                new_state_dict[new_key] = value
-            else:
-                new_state_dict[key] = value
-        state_dict = new_state_dict
-        print("  [INFO] Converted legacy 'fuser' keys to 'local_fuser'")
-    
-    # Load with strict=False to allow new modules
-    model.load_state_dict(state_dict, strict=False)
+    model.load_state_dict(checkpoint["state_dict"])
     model.eval()
     print("  ITIN model loaded!")
     
@@ -464,7 +358,7 @@ def main():
         attn_mask = enc["attention_mask"].squeeze(0)
         
         # Predict
-        pred_class, confidence, all_probs, alignment_weights = predict_sample(
+        pred_class, confidence, all_probs = predict_sample(
             model, region_feats, input_ids, attn_mask, img_tensor, device, class_names
         )
         
@@ -473,8 +367,7 @@ def main():
             "text": text[:50] + "..." if len(text) > 50 else text,
             "prediction": pred_class,
             "confidence": confidence,
-            "probabilities": all_probs,
-            "alignment_weights": alignment_weights.tolist() if alignment_weights is not None else None
+            "probabilities": all_probs
         }
         results.append(result)
         
@@ -485,10 +378,6 @@ def main():
         else:
             print(f"   📝 Text: (no text file)")
         print(f"   🎯 Prediction: {pred_class} ({confidence*100:.1f}%)")
-        
-        # Show alignment weights if available
-        if alignment_weights is not None:
-            print(f"   ⚖️ Alignment: Local={alignment_weights[0]*100:.1f}% | Global={alignment_weights[1]*100:.1f}%")
         
         # Show top 3 probabilities
         sorted_probs = sorted(all_probs.items(), key=lambda x: x[1], reverse=True)[:3]
@@ -510,10 +399,6 @@ def main():
     
     for pred, count in sorted(pred_counts.items()):
         print(f"  {pred}: {count}")
-    
-    # Visualize alignment weights
-    print("\n[STEP 4] Generating alignment visualization...")
-    visualize_alignment_weights(results, predict_dir / "alignment_weights.png")
     
     # Save results to JSON
     results_file = predict_dir / "predictions.json"

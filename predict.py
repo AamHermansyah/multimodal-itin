@@ -22,6 +22,9 @@ Usage:
     
     # Use custom checkpoint
     python predict.py --checkpoint "./Dataset/Checkpoints/itin_best.pt"
+
+    # If model expects VA features, provide VA regressor directory
+    python predict.py --va_model_dir "./Dataset/Checkpoints/va_regressor"
 """
 
 from __future__ import annotations
@@ -40,7 +43,7 @@ from torchvision.models import ResNet101_Weights
 from torchvision import transforms
 from PIL import Image
 from torchvision.transforms import functional as TF
-from transformers import BertTokenizer, BertModel
+from transformers import BertTokenizer, BertModel, AutoTokenizer, AutoModelForSequenceClassification
 
 from itin_model import ITINConfig, ITINEmotionClassifier
 
@@ -195,8 +198,44 @@ def load_text_from_file(txt_path: Path) -> str:
     return ""
 
 
+def load_label_scale(model_dir: Path):
+    scale_path = model_dir / "label_scale.json"
+    if scale_path.exists():
+        with open(scale_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return None
+
+
+def denormalize_va(preds, label_scale):
+    vmin = label_scale["valence"]["min"]
+    vmax = label_scale["valence"]["max"]
+    amin = label_scale["arousal"]["min"]
+    amax = label_scale["arousal"]["max"]
+    preds = preds.copy()
+    preds[0] = preds[0] * (vmax - vmin) + vmin
+    preds[1] = preds[1] * (amax - amin) + amin
+    return preds
+
+
 @torch.no_grad()
-def predict_sample(model, region_feats, input_ids, attn_mask, img_tensor, device, class_names):
+def predict_va(text: str, va_tokenizer, va_model, device, max_len: int, label_scale=None):
+    enc = va_tokenizer(
+        text,
+        padding="max_length",
+        truncation=True,
+        max_length=max_len,
+        return_tensors="pt"
+    )
+    enc = {k: v.to(device) for k, v in enc.items()}
+    outputs = va_model(**enc)
+    preds = outputs.logits.squeeze(0).detach().cpu().numpy()
+    if label_scale is not None:
+        preds = denormalize_va(preds, label_scale)
+    return preds
+
+
+@torch.no_grad()
+def predict_sample(model, region_feats, input_ids, attn_mask, img_tensor, device, class_names, va=None):
     """Predict emotion for a single sample."""
     model.eval()
     
@@ -204,8 +243,10 @@ def predict_sample(model, region_feats, input_ids, attn_mask, img_tensor, device
     input_ids = input_ids.unsqueeze(0).to(device)
     attn_mask = attn_mask.unsqueeze(0).to(device)
     img_tensor = img_tensor.unsqueeze(0).to(device)
+    if va is not None:
+        va = va.unsqueeze(0).to(device)
     
-    logits = model(region_feats, input_ids, attn_mask, img_tensor)
+    logits = model(region_feats, input_ids, attn_mask, img_tensor, va)
     probs = torch.softmax(logits, dim=1)
     
     pred_idx = torch.argmax(probs, dim=1).item()
@@ -232,6 +273,10 @@ def main():
                     help="Number of regions to extract")
     ap.add_argument("--max_len", type=int, default=64,
                     help="Max text sequence length")
+    ap.add_argument("--va_model_dir", type=str, default="./Dataset/Checkpoints/va_regressor",
+                    help="VA regressor model directory (default: ./Dataset/Checkpoints/va_regressor)")
+    ap.add_argument("--va_max_len", type=int, default=128,
+                    help="Max sequence length for VA model (default: 128)")
     args = ap.parse_args()
     
     print_header()
@@ -317,6 +362,25 @@ def main():
     model.load_state_dict(checkpoint["state_dict"])
     model.eval()
     print("  ITIN model loaded!")
+
+    # Optional VA regressor (if model expects VA)
+    use_va = bool(getattr(cfg, "use_va", False))
+    va_tokenizer = None
+    va_model = None
+    va_label_scale = None
+    if use_va:
+        va_model_dir = Path(args.va_model_dir).resolve()
+        if not va_model_dir.exists():
+            raise FileNotFoundError(
+                f"VA model directory not found: {va_model_dir}. "
+                "Train VA regressor and/or set --va_model_dir."
+            )
+        print(f"\n[INFO] Loading VA regressor from: {va_model_dir}")
+        va_tokenizer = AutoTokenizer.from_pretrained(va_model_dir)
+        va_model = AutoModelForSequenceClassification.from_pretrained(va_model_dir).to(device).eval()
+        va_label_scale = load_label_scale(va_model_dir)
+        if va_label_scale:
+            print("[INFO] Detected label_scale.json for VA model (will denormalize).")
     
     # Image transform
     img_transform = transforms.Compose([
@@ -356,10 +420,19 @@ def main():
         )
         input_ids = enc["input_ids"].squeeze(0)
         attn_mask = enc["attention_mask"].squeeze(0)
+
+        # VA features (if enabled)
+        va_tensor = None
+        va_values = None
+        if use_va:
+            va_values = predict_va(
+                text, va_tokenizer, va_model, device, max_len=args.va_max_len, label_scale=va_label_scale
+            )
+            va_tensor = torch.tensor(va_values, dtype=torch.float32)
         
         # Predict
         pred_class, confidence, all_probs = predict_sample(
-            model, region_feats, input_ids, attn_mask, img_tensor, device, class_names
+            model, region_feats, input_ids, attn_mask, img_tensor, device, class_names, va=va_tensor
         )
         
         result = {
@@ -369,6 +442,8 @@ def main():
             "confidence": confidence,
             "probabilities": all_probs
         }
+        if va_values is not None:
+            result["va"] = {"valence": float(va_values[0]), "arousal": float(va_values[1])}
         results.append(result)
         
         # Print result
@@ -378,6 +453,8 @@ def main():
         else:
             print(f"   📝 Text: (no text file)")
         print(f"   🎯 Prediction: {pred_class} ({confidence*100:.1f}%)")
+        if va_values is not None:
+            print(f"   📈 VA: valence={va_values[0]:.3f}, arousal={va_values[1]:.3f}")
         
         # Show top 3 probabilities
         sorted_probs = sorted(all_probs.items(), key=lambda x: x[1], reverse=True)[:3]

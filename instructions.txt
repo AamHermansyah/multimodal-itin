@@ -11,10 +11,13 @@ pip install -r requirements.txt
 python extract_regions.py --dataset_dir "./Dataset" --k 36 --score_thresh 0.2
 
 # Train ITIN model
-python train_itin.py --epochs 10 --batch_size 16
+python train_itin.py --epochs 10 --batch_size 16 --use_va
+
+# Train VA regressor (EmoBank)
+python train_va_regressor.py --epochs 5 --batch_size 16
+
+# Extract VA features for dataset texts
+python extract_va.py --dataset_dir "./Dataset" --va_model_dir "./Dataset/Checkpoints/va_regressor"
 
 # Predict
 python predict.py
-
-# Evaluate
-python evaluate_model.py

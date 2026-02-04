@@ -5,6 +5,7 @@ Train ITIN-style multimodal emotion classifier using:
 - region features (.npz) produced by extract_regions.py
 - images (for global image context)
 - texts from CSV (Emotion_Train.csv)
+- optional VA features from extract_va.py (va_train.csv / va_test.csv)
 
 Dataset layout (Local):
 ./Dataset
@@ -20,11 +21,14 @@ Dataset layout (Local):
     /Images/train/Happiness/*.npz
     /Images/train/Sadness/*.npz
     /Images/test/...
+  /VA
+    va_train.csv
+    va_test.csv
   /Checkpoints
     itin_best.pt
 
 Local usage (with GPU/CUDA):
-  python train_itin.py --dataset_dir "./Dataset" --epochs 10 --batch_size 16
+  python train_itin.py --dataset_dir "./Dataset" --epochs 10 --batch_size 16 --use_va
   
   Optional arguments:
     --dataset_dir: Path to dataset folder (default: ./Dataset)
@@ -56,8 +60,14 @@ from sklearn.metrics import (
     f1_score, 
     precision_score, 
     recall_score,
-    accuracy_score
+    accuracy_score,
+    roc_curve,
+    auc,
+    precision_recall_curve,
+    average_precision_score,
+    precision_recall_fscore_support
 )
+from sklearn.preprocessing import label_binarize
 import matplotlib.pyplot as plt
 import seaborn as sns
 
@@ -181,6 +191,41 @@ def load_text_map(csv_path: Path) -> Dict[str, str]:
     return mapping
 
 
+def load_va_map(va_path: Path) -> Dict[str, np.ndarray]:
+    """
+    Load VA predictions from CSV into a mapping:
+      key (id/stem/name) -> np.array([valence, arousal], dtype=float32)
+    Expected columns: id, valence, arousal
+    """
+    if not va_path.exists():
+        raise FileNotFoundError(
+            f"Missing VA file: {va_path}. Run extract_va.py first."
+        )
+
+    df = pd.read_csv(va_path)
+    cols = list(df.columns)
+    id_col = _pick_col(cols, ["id", "filename", "file", "image", "image_id", "name"])
+    v_col = _pick_col(cols, ["valence", "val", "v"])
+    a_col = _pick_col(cols, ["arousal", "aro", "a"])
+    if id_col is None or v_col is None or a_col is None:
+        raise ValueError(
+            f"VA CSV {va_path} must contain id, valence, arousal columns. Found: {cols}"
+        )
+
+    mapping: Dict[str, np.ndarray] = {}
+    for _, row in df.iterrows():
+        key = str(row[id_col])
+        v = float(row[v_col])
+        a = float(row[a_col])
+        arr = np.array([v, a], dtype=np.float32)
+        mapping[key] = arr
+        mapping[Path(key).stem] = arr
+        mapping[Path(key).name] = arr
+
+    print(f"[INFO] Loaded {len(mapping) // 3} VA entries from {va_path.name}")
+    return mapping
+
+
 # -------------------------
 # Dataset
 # -------------------------
@@ -199,7 +244,8 @@ class EmotionMultimodalDataset(Dataset):
     """
     def __init__(self, dataset_root: Path, split: str,
                  max_len: int = 100, k_regions: int = 36,
-                 img_dim: int = 1024, image_size: int = 224):
+                 img_dim: int = 1024, image_size: int = 224,
+                 use_va: bool = False, va_dir: Optional[Path] = None):
 
         self.dataset_root = dataset_root
         self.split = split  # "train" or "test"
@@ -218,6 +264,9 @@ class EmotionMultimodalDataset(Dataset):
         self.max_len = max_len
         self.k_regions = k_regions
         self.img_dim = img_dim
+        self.use_va = use_va
+        self.va_map: Dict[str, np.ndarray] = {}
+        self._warned_missing_va = False
 
         self.tokenizer = BertTokenizer.from_pretrained("bert-base-uncased")
 
@@ -226,6 +275,13 @@ class EmotionMultimodalDataset(Dataset):
             transforms.ToTensor(),
             transforms.Normalize(mean=[0.485,0.456,0.406], std=[0.229,0.224,0.225]),
         ])
+
+        # Optional VA mapping
+        if self.use_va:
+            if va_dir is None:
+                raise ValueError("use_va=True requires va_dir to be provided")
+            va_path = va_dir / ("va_train.csv" if split == "train" else "va_test.csv")
+            self.va_map = load_va_map(va_path)
 
         # build list of samples
         self.samples: List[Tuple[Path, Path, int, str]] = []
@@ -287,6 +343,23 @@ class EmotionMultimodalDataset(Dataset):
         input_ids = enc["input_ids"].squeeze(0).to(torch.long)
         attn_mask = enc["attention_mask"].squeeze(0).to(torch.long)
 
+        if self.use_va:
+            va = self.va_map.get(key, self.va_map.get(img_path.name, None))
+            if va is None:
+                if not self._warned_missing_va:
+                    print(f"[WARN] Missing VA for key '{key}'. Using zeros.")
+                    self._warned_missing_va = True
+                va = np.zeros((2,), dtype=np.float32)
+            va_tensor = torch.from_numpy(va.astype(np.float32))
+            return (
+                torch.from_numpy(feats),  # [K, img_dim]
+                input_ids,
+                attn_mask,
+                img_tensor,
+                va_tensor,
+                torch.tensor(label, dtype=torch.long),
+            )
+
         return (
             torch.from_numpy(feats),  # [K, img_dim]
             input_ids,
@@ -297,13 +370,24 @@ class EmotionMultimodalDataset(Dataset):
 
 
 def collate_fn(batch):
+    if len(batch[0]) == 6:
+        region, ids, mask, img, va, y = zip(*batch)
+        return (
+            torch.stack(region, dim=0),
+            torch.stack(ids, dim=0),
+            torch.stack(mask, dim=0),
+            torch.stack(img, dim=0),
+            torch.stack(va, dim=0),
+            torch.stack(y, dim=0),
+        )
+
     region, ids, mask, img, y = zip(*batch)
     return (
         torch.stack(region, dim=0),
         torch.stack(ids, dim=0),
         torch.stack(mask, dim=0),
         torch.stack(img, dim=0),
-        torch.stack(y, dim=0)
+        torch.stack(y, dim=0),
     )
 
 
@@ -312,19 +396,26 @@ def collate_fn(batch):
 # -------------------------
 
 @torch.no_grad()
-def evaluate(model, loader, device):
+def evaluate(model, loader, device, use_va: bool = False):
     """Simple accuracy evaluation."""
     model.eval()
     correct = 0
     total = 0
-    for region, ids, mask, img, y in loader:
+    for batch in loader:
+        if use_va:
+            region, ids, mask, img, va, y = batch
+            va = va.to(device)
+        else:
+            region, ids, mask, img, y = batch
+            va = None
+
         region = region.to(device)
         ids = ids.to(device)
         mask = mask.to(device)
         img = img.to(device)
         y = y.to(device)
 
-        logits = model(region, ids, mask, img)
+        logits = model(region, ids, mask, img, va)
         pred = torch.argmax(logits, dim=1)
         correct += (pred == y).sum().item()
         total += y.numel()
@@ -332,33 +423,48 @@ def evaluate(model, loader, device):
 
 
 @torch.no_grad()
-def evaluate_full(model, loader, device):
+def evaluate_full(model, loader, device, use_va: bool = False):
     """
     Full evaluation returning predictions and labels for detailed metrics.
-    Returns: (accuracy, all_preds, all_labels)
+    Returns: (accuracy, all_preds, all_labels, all_probs, all_va)
     """
     model.eval()
     all_preds = []
     all_labels = []
+    all_probs = []
+    all_va = []
     
-    for region, ids, mask, img, y in loader:
+    for batch in loader:
+        if use_va:
+            region, ids, mask, img, va, y = batch
+            va = va.to(device)
+        else:
+            region, ids, mask, img, y = batch
+            va = None
+
         region = region.to(device)
         ids = ids.to(device)
         mask = mask.to(device)
         img = img.to(device)
         y = y.to(device)
 
-        logits = model(region, ids, mask, img)
+        logits = model(region, ids, mask, img, va)
         pred = torch.argmax(logits, dim=1)
         
         all_preds.extend(pred.cpu().numpy())
         all_labels.extend(y.cpu().numpy())
+        probs = torch.softmax(logits, dim=1)
+        all_probs.extend(probs.cpu().numpy())
+        if use_va:
+            all_va.extend(va.cpu().numpy())
     
     all_preds = np.array(all_preds)
     all_labels = np.array(all_labels)
+    all_probs = np.array(all_probs)
+    all_va = np.array(all_va) if len(all_va) > 0 else None
     accuracy = (all_preds == all_labels).mean()
     
-    return accuracy, all_preds, all_labels
+    return accuracy, all_preds, all_labels, all_probs, all_va
 
 
 def plot_training_curves(history: Dict, save_path: Path):
@@ -416,6 +522,128 @@ def plot_confusion_matrix(y_true, y_pred, class_names: List[str], save_path: Pat
     print(f"  → Confusion matrix saved to: {save_path}")
 
 
+def plot_roc_curve(y_true, y_prob, class_names: List[str], save_path: Path):
+    """Plot ROC curve (binary or multi-class)."""
+    n_classes = len(class_names)
+    plt.figure(figsize=(7, 6))
+
+    if n_classes == 2:
+        fpr, tpr, _ = roc_curve(y_true, y_prob[:, 1])
+        roc_auc = auc(fpr, tpr)
+        plt.plot(fpr, tpr, color="darkorange", lw=2, label=f"AUC = {roc_auc:.3f}")
+    else:
+        y_true_bin = label_binarize(y_true, classes=list(range(n_classes)))
+        for i, name in enumerate(class_names):
+            fpr, tpr, _ = roc_curve(y_true_bin[:, i], y_prob[:, i])
+            roc_auc = auc(fpr, tpr)
+            plt.plot(fpr, tpr, lw=2, label=f"{name} (AUC={roc_auc:.3f})")
+
+    plt.plot([0, 1], [0, 1], color="gray", lw=1, linestyle="--")
+    plt.xlim([0.0, 1.0])
+    plt.ylim([0.0, 1.05])
+    plt.xlabel("False Positive Rate", fontsize=12)
+    plt.ylabel("True Positive Rate", fontsize=12)
+    plt.title("ROC Curve", fontsize=14, fontweight="bold")
+    plt.legend(loc="lower right")
+    plt.grid(True, alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close()
+    print(f"  → ROC curve saved to: {save_path}")
+
+
+def plot_pr_curve(y_true, y_prob, class_names: List[str], save_path: Path):
+    """Plot Precision-Recall curve (binary or multi-class)."""
+    n_classes = len(class_names)
+    plt.figure(figsize=(7, 6))
+
+    if n_classes == 2:
+        precision, recall, _ = precision_recall_curve(y_true, y_prob[:, 1])
+        ap = average_precision_score(y_true, y_prob[:, 1])
+        plt.plot(recall, precision, color="blue", lw=2, label=f"AP = {ap:.3f}")
+    else:
+        y_true_bin = label_binarize(y_true, classes=list(range(n_classes)))
+        for i, name in enumerate(class_names):
+            precision, recall, _ = precision_recall_curve(y_true_bin[:, i], y_prob[:, i])
+            ap = average_precision_score(y_true_bin[:, i], y_prob[:, i])
+            plt.plot(recall, precision, lw=2, label=f"{name} (AP={ap:.3f})")
+
+    plt.xlim([0.0, 1.0])
+    plt.ylim([0.0, 1.05])
+    plt.xlabel("Recall", fontsize=12)
+    plt.ylabel("Precision", fontsize=12)
+    plt.title("Precision-Recall Curve", fontsize=14, fontweight="bold")
+    plt.legend(loc="lower left")
+    plt.grid(True, alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close()
+    print(f"  → PR curve saved to: {save_path}")
+
+
+def plot_per_class_metrics(y_true, y_pred, class_names: List[str], save_path: Path):
+    """Plot per-class precision/recall/F1 bar chart."""
+    precision, recall, f1, _ = precision_recall_fscore_support(
+        y_true, y_pred, labels=list(range(len(class_names)))
+    )
+
+    x = np.arange(len(class_names))
+    width = 0.25
+    fig, ax = plt.subplots(figsize=(10, 5))
+
+    ax.bar(x - width, precision, width, label="Precision")
+    ax.bar(x, recall, width, label="Recall")
+    ax.bar(x + width, f1, width, label="F1")
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(class_names, rotation=30, ha="right")
+    ax.set_ylim(0, 1.0)
+    ax.set_ylabel("Score")
+    ax.set_title("Per-Class Metrics", fontsize=14, fontweight="bold")
+    ax.legend()
+    ax.grid(True, axis="y", alpha=0.3)
+
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close()
+    print(f"  → Per-class metrics saved to: {save_path}")
+
+
+def plot_va_scatter(va_values: np.ndarray, y_true, class_names: List[str], save_path: Path):
+    """Plot valence-arousal scatter colored by class."""
+    if va_values is None or va_values.size == 0:
+        print("  [WARN] VA values empty, skipping VA scatter plot.")
+        return
+
+    plt.figure(figsize=(7, 6))
+    n_classes = len(class_names)
+    colors = plt.cm.tab10.colors
+
+    for i, name in enumerate(class_names):
+        mask = np.array(y_true) == i
+        if mask.sum() == 0:
+            continue
+        c = colors[i % len(colors)]
+        plt.scatter(
+            va_values[mask, 0],
+            va_values[mask, 1],
+            s=18,
+            alpha=0.6,
+            label=name,
+            color=c
+        )
+
+    plt.xlabel("Valence", fontsize=12)
+    plt.ylabel("Arousal", fontsize=12)
+    plt.title("Valence-Arousal Distribution by Class", fontsize=14, fontweight="bold")
+    plt.legend(loc="best")
+    plt.grid(True, alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close()
+    print(f"  → VA scatter saved to: {save_path}")
+
+
 def save_classification_report(y_true, y_pred, class_names: List[str], save_path: Path):
     """Save detailed classification report to text file."""
     report = classification_report(y_true, y_pred, target_names=class_names, digits=4)
@@ -446,11 +674,18 @@ def save_classification_report(y_true, y_pred, class_names: List[str], save_path
     return report, f1_macro, f1_weighted
 
 
-def train_one_epoch(model, loader, optimizer, scaler, criterion, device, amp=True):
+def train_one_epoch(model, loader, optimizer, scaler, criterion, device, amp=True, use_va: bool = False):
     model.train()
     total_loss = 0.0
     total = 0
-    for region, ids, mask, img, y in loader:
+    for batch in loader:
+        if use_va:
+            region, ids, mask, img, va, y = batch
+            va = va.to(device)
+        else:
+            region, ids, mask, img, y = batch
+            va = None
+
         region = region.to(device)
         ids = ids.to(device)
         mask = mask.to(device)
@@ -459,7 +694,7 @@ def train_one_epoch(model, loader, optimizer, scaler, criterion, device, amp=Tru
 
         optimizer.zero_grad(set_to_none=True)
         with torch.cuda.amp.autocast(enabled=amp):
-            logits = model(region, ids, mask, img)
+            logits = model(region, ids, mask, img, va)
             loss = criterion(logits, y)
 
         if amp:
@@ -496,6 +731,12 @@ def main():
                     help='Region feature dimension (default: 1024)')
     ap.add_argument("--num_classes", type=int, default=2,
                     help='Number of emotion classes (default: 2)')
+    ap.add_argument("--use_va", action="store_true", default=False,
+                    help="Use VA features (requires extract_va.py outputs)")
+    ap.add_argument("--va_dir", type=str, default="./Dataset/VA",
+                    help="Directory containing va_train.csv / va_test.csv (default: ./Dataset/VA)")
+    ap.add_argument("--va_proj_dim", type=int, default=64,
+                    help="Projection dimension for VA features (default: 64)")
     ap.add_argument("--freeze_bert", action="store_true", default=True,
                     help='Freeze BERT weights (default: True)')
     ap.add_argument("--no_freeze_bert", dest="freeze_bert", action="store_false",
@@ -544,7 +785,9 @@ def main():
         split="train",
         max_len=args.max_len,
         k_regions=args.k_regions,
-        img_dim=args.img_dim
+        img_dim=args.img_dim,
+        use_va=args.use_va,
+        va_dir=Path(args.va_dir)
     )
     print(f"Dataset loaded: {len(full)} samples, {len(full.classes)} classes: {full.classes}")
 
@@ -572,7 +815,9 @@ def main():
         max_len=args.max_len,
         num_classes=args.num_classes,
         freeze_bert=args.freeze_bert,
-        dropout=args.dropout
+        dropout=args.dropout,
+        use_va=args.use_va,
+        va_proj_dim=args.va_proj_dim
     )
     model = ITINEmotionClassifier(cfg, bert=bert, resnet18=resnet18).to(device)
     print("ITIN model initialized!")
@@ -614,8 +859,10 @@ def main():
 
     best_val = -1.0
     for epoch in range(1, args.epochs + 1):
-        train_loss = train_one_epoch(model, train_loader, optimizer, scaler, criterion, device, amp=args.amp)
-        val_acc = evaluate(model, val_loader, device)
+        train_loss = train_one_epoch(
+            model, train_loader, optimizer, scaler, criterion, device, amp=args.amp, use_va=args.use_va
+        )
+        val_acc = evaluate(model, val_loader, device, use_va=args.use_va)
         
         # Record history
         history['train_loss'].append(train_loss)
@@ -663,7 +910,9 @@ def main():
 
     # 2. Full evaluation on validation set
     print("\n2. Running full evaluation on validation set...")
-    final_acc, all_preds, all_labels = evaluate_full(model, val_loader, device)
+    final_acc, all_preds, all_labels, all_probs, all_va = evaluate_full(
+        model, val_loader, device, use_va=args.use_va
+    )
     print(f"   Final Validation Accuracy: {final_acc:.4f}")
 
     # 3. Confusion matrix
@@ -675,6 +924,20 @@ def main():
     report, f1_macro, f1_weighted = save_classification_report(
         all_labels, all_preds, class_names, results_dir / "classification_report.txt"
     )
+
+    # 5. ROC + PR curves
+    print("\n5. Generating ROC and PR curves...")
+    plot_roc_curve(all_labels, all_probs, class_names, results_dir / "roc_curve.png")
+    plot_pr_curve(all_labels, all_probs, class_names, results_dir / "pr_curve.png")
+
+    # 6. Per-class metrics bar chart
+    print("\n6. Generating per-class metrics chart...")
+    plot_per_class_metrics(all_labels, all_preds, class_names, results_dir / "per_class_metrics.png")
+
+    # 7. VA scatter plot (if VA enabled)
+    if args.use_va:
+        print("\n7. Generating VA distribution plot...")
+        plot_va_scatter(all_va, all_labels, class_names, results_dir / "va_scatter.png")
 
     # Print summary to console
     print("\n" + "=" * 60)
@@ -693,6 +956,11 @@ def main():
     print("  - training_curves.png")
     print("  - confusion_matrix.png")
     print("  - classification_report.txt")
+    print("  - roc_curve.png")
+    print("  - pr_curve.png")
+    print("  - per_class_metrics.png")
+    if args.use_va:
+        print("  - va_scatter.png")
     print("=" * 60)
 
 

@@ -274,6 +274,9 @@ class ITINConfig:
     dropout: float = 0.1
     w_img_branch: float = 0.2    # weight of (fused + global_image) branch
     w_txt_branch: float = 0.8    # weight of (fused + text_context) branch
+    use_va: bool = False         # include valence-arousal features
+    va_dim: int = 2              # VA input dimension
+    va_proj_dim: int = 64        # projection size for VA features
 
 
 class ITINEmotionClassifier(nn.Module):
@@ -300,17 +303,29 @@ class ITINEmotionClassifier(nn.Module):
 
         self.img_global = ImageGlobalEncoder(resnet18)
 
-        # branch A: fused (1024) + global image (512) -> 1536 -> 64 -> C
+        # Optional VA projection
+        if cfg.use_va:
+            self.va_proj = nn.Sequential(
+                nn.Linear(cfg.va_dim, cfg.va_proj_dim),
+                nn.ReLU(inplace=True),
+                nn.Dropout(cfg.dropout),
+            )
+            va_extra = cfg.va_proj_dim
+        else:
+            self.va_proj = None
+            va_extra = 0
+
+        # branch A: fused (1024) + global image (512) [+ VA] -> 64 -> C
         self.fc_img = nn.Sequential(
-            nn.Linear(cfg.embed_size + 512, 64),
+            nn.Linear(cfg.embed_size + 512 + va_extra, 64),
             nn.ReLU(inplace=True),
             nn.Dropout(cfg.dropout),
             nn.Linear(64, cfg.num_classes),
         )
 
-        # branch B: fused (1024) + text ctx (1024) -> 2048 -> 64 -> C
+        # branch B: fused (1024) + text ctx (1024) [+ VA] -> 64 -> C
         self.fc_txt = nn.Sequential(
-            nn.Linear(cfg.embed_size + cfg.hidden_dim, 64),
+            nn.Linear(cfg.embed_size + cfg.hidden_dim + va_extra, 64),
             nn.ReLU(inplace=True),
             nn.Dropout(cfg.dropout),
             nn.Linear(64, cfg.num_classes),
@@ -319,7 +334,8 @@ class ITINEmotionClassifier(nn.Module):
     def forward(self, region_feats: torch.Tensor,
                 input_ids: torch.Tensor,
                 attention_mask: Optional[torch.Tensor],
-                image_tensor: torch.Tensor) -> torch.Tensor:
+                image_tensor: torch.Tensor,
+                va: Optional[torch.Tensor] = None) -> torch.Tensor:
 
         # region embedding sequence
         img_seq = self.img_enc(region_feats)               # [B, R, 1024]
@@ -332,8 +348,18 @@ class ITINEmotionClassifier(nn.Module):
         # global image context
         img_ctx = self.img_global(image_tensor)            # [B,512]
 
-        logits_img = self.fc_img(torch.cat([fused, img_ctx], dim=-1))
-        logits_txt = self.fc_txt(torch.cat([fused, txt_ctx], dim=-1))
+        if self.cfg.use_va:
+            if va is None:
+                va = torch.zeros((fused.size(0), self.cfg.va_dim), device=fused.device)
+            va_feat = self.va_proj(va)
+            img_in = torch.cat([fused, img_ctx, va_feat], dim=-1)
+            txt_in = torch.cat([fused, txt_ctx, va_feat], dim=-1)
+        else:
+            img_in = torch.cat([fused, img_ctx], dim=-1)
+            txt_in = torch.cat([fused, txt_ctx], dim=-1)
+
+        logits_img = self.fc_img(img_in)
+        logits_txt = self.fc_txt(txt_in)
 
         logits = self.cfg.w_img_branch * logits_img + self.cfg.w_txt_branch * logits_txt
         return logits

@@ -8,6 +8,7 @@ Pillow>=9.0.0
 
 # Transformers for BERT
 transformers>=4.30.0
+datasets>=2.16.0
 
 # Evaluation and visualization
 scikit-learn>=1.0.0

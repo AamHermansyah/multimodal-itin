@@ -1,0 +1,460 @@
+"""
+train_va_regressor.py
+Train a valence-arousal (VA) regressor on the EmoBank dataset using a transformer.
+
+Usage:
+  python train_va_regressor.py --epochs 5 --batch_size 16
+
+Outputs (by default):
+  ./Dataset/Checkpoints/va_regressor/
+    - config.json, pytorch_model.bin, tokenizer files (HuggingFace format)
+    - metrics.json
+    - training_history.json
+    - label_scale.json (if --normalize_labels)
+    - va_regressor.pt (if --save_pt)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import random
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+import numpy as np
+import torch
+import torch.nn as nn
+
+from datasets import load_dataset
+from datasets.exceptions import DatasetNotFoundError
+from transformers import (
+    AutoTokenizer,
+    AutoModelForSequenceClassification,
+    DataCollatorWithPadding,
+    get_linear_schedule_with_warmup,
+)
+
+
+# -------------------------
+# GPU Info (consistent with project style)
+# -------------------------
+
+def print_gpu_info() -> None:
+    print("=" * 60)
+    print("GPU/CUDA Information")
+    print("=" * 60)
+    print(f"PyTorch version: {torch.__version__}")
+    print(f"CUDA available: {torch.cuda.is_available()}")
+
+    if torch.cuda.is_available():
+        print(f"CUDA version: {torch.version.cuda}")
+        print(f"cuDNN version: {torch.backends.cudnn.version()}")
+        print(f"Number of GPUs: {torch.cuda.device_count()}")
+
+        for i in range(torch.cuda.device_count()):
+            props = torch.cuda.get_device_properties(i)
+            print(f"\nGPU {i}: {props.name}")
+            print(f"  - Compute capability: {props.major}.{props.minor}")
+            print(f"  - Total memory: {props.total_memory / 1024**3:.2f} GB")
+            print(f"  - Multi-processor count: {props.multi_processor_count}")
+
+        torch.backends.cudnn.benchmark = True
+        print("\ncuDNN benchmark mode: Enabled")
+    else:
+        print("\n[WARNING] CUDA is not available! Running on CPU will be slow.")
+    print("=" * 60)
+
+
+# -------------------------
+# Helpers
+# -------------------------
+
+def set_seed(seed: int) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+def pick_col(cols: List[str], candidates: List[str]) -> Optional[str]:
+    cols_lower = {c.lower(): c for c in cols}
+    for cand in candidates:
+        if cand.lower() in cols_lower:
+            return cols_lower[cand.lower()]
+    return None
+
+
+def pick_split(dataset_dict, names: List[str]):
+    for name in names:
+        if name in dataset_dict:
+            return dataset_dict[name]
+    return None
+
+
+def scale_value(x: float, vmin: float, vmax: float) -> float:
+    if vmax <= vmin:
+        return 0.0
+    return (x - vmin) / (vmax - vmin)
+
+
+def pearsonr_np(x: np.ndarray, y: np.ndarray) -> float:
+    if x.size < 2:
+        return 0.0
+    x_std = x.std()
+    y_std = y.std()
+    if x_std == 0.0 or y_std == 0.0:
+        return 0.0
+    return float(np.corrcoef(x, y)[0, 1])
+
+
+# -------------------------
+# Data Preparation
+# -------------------------
+
+def prepare_datasets(
+    base_model: str,
+    max_len: int,
+    normalize_labels: bool,
+    max_train_samples: Optional[int],
+    max_eval_samples: Optional[int],
+    seed: int,
+    dataset_name: str,
+    dataset_csv: Optional[str],
+) -> Tuple:
+    print("[INFO] Loading EmoBank dataset...")
+    dataset = None
+    source = "hub"
+    try:
+        dataset = load_dataset(dataset_name)
+        print(f"[INFO] Loaded dataset from Hub: {dataset_name}")
+    except DatasetNotFoundError as e:
+        if not dataset_csv:
+            raise
+        print(f"[WARN] Dataset '{dataset_name}' not found on Hub. Falling back to CSV.")
+        print(f"[INFO] Loading CSV: {dataset_csv}")
+        dataset = load_dataset("csv", data_files=dataset_csv)
+        source = "csv"
+    except Exception:
+        # Re-raise for visibility (auth or network issues)
+        raise
+
+    # Pick splits
+    if hasattr(dataset, "keys"):
+        train_ds = pick_split(dataset, ["train"])
+        val_ds = pick_split(dataset, ["validation", "valid", "dev", "development"])
+    else:
+        train_ds = dataset
+        val_ds = None
+
+    if train_ds is None:
+        # Fallback to the first available split
+        first_key = list(dataset.keys())[0]
+        print(f"[WARN] No 'train' split found. Using '{first_key}' as train.")
+        train_ds = dataset[first_key]
+
+    # If CSV provides a split column, use it
+    if source == "csv" and "split" in train_ds.column_names:
+        base_ds = train_ds
+        split_col = "split"
+        split_vals = base_ds[split_col]
+        train_idx = [i for i, s in enumerate(split_vals) if str(s).lower() == "train"]
+        val_idx = [i for i, s in enumerate(split_vals) if str(s).lower() in {"dev", "valid", "validation"}]
+
+        if not train_idx:
+            print("[WARN] CSV split column has no 'train' rows. Using all as train.")
+            train_ds = base_ds
+        else:
+            train_ds = base_ds.select(train_idx)
+
+        if val_idx:
+            val_ds = base_ds.select(val_idx)
+        else:
+            val_ds = None
+
+    if val_ds is None:
+        print("[WARN] No validation split found. Creating a 90/10 split from train.")
+        split = train_ds.train_test_split(test_size=0.1, seed=seed)
+        train_ds = split["train"]
+        val_ds = split["test"]
+
+    # Identify columns
+    cols = train_ds.column_names
+    text_col = pick_col(cols, ["text", "sentence", "utterance"])
+    val_col = pick_col(cols, ["valence", "val", "v"])
+    aro_col = pick_col(cols, ["arousal", "aro", "a"])
+
+    if text_col is None or val_col is None or aro_col is None:
+        raise ValueError(
+            f"Expected columns not found. Columns: {cols}. "
+            "Need text, valence, arousal."
+        )
+
+    # Subsample if requested
+    if max_train_samples is not None and len(train_ds) > max_train_samples:
+        train_ds = train_ds.select(range(max_train_samples))
+    if max_eval_samples is not None and len(val_ds) > max_eval_samples:
+        val_ds = val_ds.select(range(max_eval_samples))
+
+    # Compute label scaling from train split if needed
+    label_scale = None
+    if normalize_labels:
+        v = np.array(train_ds[val_col], dtype=np.float32)
+        a = np.array(train_ds[aro_col], dtype=np.float32)
+        label_scale = {
+            "valence": {"min": float(v.min()), "max": float(v.max())},
+            "arousal": {"min": float(a.min()), "max": float(a.max())},
+        }
+        print(f"[INFO] Label scaling enabled: {label_scale}")
+
+    tokenizer = AutoTokenizer.from_pretrained(base_model)
+
+    def tokenize_fn(batch):
+        texts = batch[text_col]
+        # Ensure all inputs are valid strings for the tokenizer
+        clean_texts = []
+        for t in texts:
+            if t is None:
+                clean_texts.append("")
+            elif isinstance(t, float) and np.isnan(t):
+                clean_texts.append("")
+            else:
+                clean_texts.append(str(t))
+
+        enc = tokenizer(clean_texts, truncation=True, max_length=max_len)
+        labels = []
+        for v, a in zip(batch[val_col], batch[aro_col]):
+            v = float(v)
+            a = float(a)
+            if label_scale is not None:
+                v = scale_value(v, label_scale["valence"]["min"], label_scale["valence"]["max"])
+                a = scale_value(a, label_scale["arousal"]["min"], label_scale["arousal"]["max"])
+            labels.append([v, a])
+        enc["labels"] = labels
+        return enc
+
+    remove_cols_train = train_ds.column_names
+    remove_cols_val = val_ds.column_names
+    train_ds = train_ds.map(tokenize_fn, batched=True, remove_columns=remove_cols_train)
+    val_ds = val_ds.map(tokenize_fn, batched=True, remove_columns=remove_cols_val)
+
+    train_ds.set_format(type="torch", columns=["input_ids", "attention_mask", "labels"])
+    val_ds.set_format(type="torch", columns=["input_ids", "attention_mask", "labels"])
+
+    return train_ds, val_ds, tokenizer, label_scale
+
+
+# -------------------------
+# Train / Eval
+# -------------------------
+
+def train_one_epoch(model, loader, optimizer, scheduler, criterion, device) -> float:
+    model.train()
+    total_loss = 0.0
+    total = 0
+    for batch in loader:
+        input_ids = batch["input_ids"].to(device)
+        attention_mask = batch["attention_mask"].to(device)
+        labels = batch["labels"].to(device).float()
+
+        optimizer.zero_grad(set_to_none=True)
+        outputs = model(input_ids=input_ids, attention_mask=attention_mask)
+        logits = outputs.logits
+        loss = criterion(logits, labels)
+        loss.backward()
+        optimizer.step()
+        scheduler.step()
+
+        total_loss += loss.item() * labels.size(0)
+        total += labels.size(0)
+    return total_loss / max(total, 1)
+
+
+@torch.no_grad()
+def evaluate(model, loader, device) -> Dict[str, float]:
+    model.eval()
+    preds = []
+    labels = []
+    for batch in loader:
+        input_ids = batch["input_ids"].to(device)
+        attention_mask = batch["attention_mask"].to(device)
+        y = batch["labels"].to(device).float()
+
+        outputs = model(input_ids=input_ids, attention_mask=attention_mask)
+        logits = outputs.logits
+        preds.append(logits.cpu().numpy())
+        labels.append(y.cpu().numpy())
+
+    preds = np.concatenate(preds, axis=0)
+    labels = np.concatenate(labels, axis=0)
+
+    diff = preds - labels
+    mse_total = float(np.mean(diff ** 2))
+    mse_v = float(np.mean(diff[:, 0] ** 2))
+    mse_a = float(np.mean(diff[:, 1] ** 2))
+
+    pearson_v = pearsonr_np(preds[:, 0], labels[:, 0])
+    pearson_a = pearsonr_np(preds[:, 1], labels[:, 1])
+
+    return {
+        "mse_total": mse_total,
+        "mse_valence": mse_v,
+        "mse_arousal": mse_a,
+        "pearson_valence": pearson_v,
+        "pearson_arousal": pearson_a,
+    }
+
+
+# -------------------------
+# Main
+# -------------------------
+
+def main():
+    ap = argparse.ArgumentParser(description="Train VA regressor on EmoBank")
+    ap.add_argument("--base_model", type=str, default="bert-base-uncased",
+                    help="Base transformer model (default: bert-base-uncased)")
+    ap.add_argument("--dataset_name", type=str, default="emobank",
+                    help="HuggingFace dataset name (default: emobank)")
+    ap.add_argument("--dataset_csv", type=str, default="https://github.com/JULIELab/EmoBank/raw/master/corpus/emobank.csv",
+                    help="Fallback CSV path/URL if dataset_name not found")
+    ap.add_argument("--output_dir", type=str, default="./Dataset/Checkpoints/va_regressor",
+                    help="Output directory for best model (default: ./Dataset/Checkpoints/va_regressor)")
+    ap.add_argument("--epochs", type=int, default=5, help="Number of epochs (default: 5)")
+    ap.add_argument("--batch_size", type=int, default=16, help="Batch size (default: 16)")
+    ap.add_argument("--lr", type=float, default=2e-5, help="Learning rate (default: 2e-5)")
+    ap.add_argument("--max_len", type=int, default=128, help="Max sequence length (default: 128)")
+    ap.add_argument("--seed", type=int, default=42, help="Random seed (default: 42)")
+    ap.add_argument("--device", type=str, default="cuda", help="Device to use (cuda/cpu)")
+    ap.add_argument("--normalize_labels", action="store_true", default=False,
+                    help="Normalize labels to [0,1] using train min/max")
+    ap.add_argument("--max_train_samples", type=int, default=None,
+                    help="Optional limit on train samples for quick tests")
+    ap.add_argument("--max_eval_samples", type=int, default=None,
+                    help="Optional limit on eval samples for quick tests")
+    ap.add_argument("--save_pt", action="store_true", default=False,
+                    help="Also save a .pt state_dict (va_regressor.pt)")
+    args = ap.parse_args()
+
+    print_gpu_info()
+    set_seed(args.seed)
+
+    # Device
+    if args.device == "cuda" and torch.cuda.is_available():
+        device = torch.device("cuda")
+        print(f"[INFO] Using GPU: {torch.cuda.get_device_name(0)}")
+    else:
+        device = torch.device("cpu")
+        print("[INFO] Using CPU")
+
+    output_dir = Path(args.output_dir).resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    print(f"[INFO] Output dir: {output_dir}")
+
+    # Data
+    train_ds, val_ds, tokenizer, label_scale = prepare_datasets(
+        base_model=args.base_model,
+        max_len=args.max_len,
+        normalize_labels=args.normalize_labels,
+        max_train_samples=args.max_train_samples,
+        max_eval_samples=args.max_eval_samples,
+        seed=args.seed,
+        dataset_name=args.dataset_name,
+        dataset_csv=args.dataset_csv,
+    )
+
+    print(f"[INFO] Train samples: {len(train_ds)} | Val samples: {len(val_ds)}")
+    if len(train_ds) == 0 or len(val_ds) == 0:
+        raise RuntimeError("Train/val dataset is empty after preprocessing.")
+
+    collator = DataCollatorWithPadding(tokenizer=tokenizer, return_tensors="pt")
+    train_loader = torch.utils.data.DataLoader(
+        train_ds, batch_size=args.batch_size, shuffle=True, collate_fn=collator, num_workers=0
+    )
+    val_loader = torch.utils.data.DataLoader(
+        val_ds, batch_size=args.batch_size, shuffle=False, collate_fn=collator, num_workers=0
+    )
+
+    # Model
+    model = AutoModelForSequenceClassification.from_pretrained(
+        args.base_model, num_labels=2
+    )
+    model.config.problem_type = "regression"
+    model.to(device)
+
+    # Optimizer & scheduler
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
+    total_steps = max(len(train_loader) * args.epochs, 1)
+    warmup_steps = int(0.1 * total_steps)
+    scheduler = get_linear_schedule_with_warmup(
+        optimizer, num_warmup_steps=warmup_steps, num_training_steps=total_steps
+    )
+    criterion = nn.MSELoss()
+
+    history: List[Dict] = []
+    best_mse = float("inf")
+    best_epoch = -1
+    best_metrics: Dict[str, float] = {}
+
+    print("=" * 60)
+    print("Starting training...")
+    print("=" * 60)
+
+    for epoch in range(1, args.epochs + 1):
+        train_loss = train_one_epoch(model, train_loader, optimizer, scheduler, criterion, device)
+        val_metrics = evaluate(model, val_loader, device)
+
+        record = {
+            "epoch": epoch,
+            "train_loss": train_loss,
+            **val_metrics,
+        }
+        history.append(record)
+
+        print(
+            f"Epoch {epoch:02d}/{args.epochs} | "
+            f"train_loss={train_loss:.4f} | "
+            f"val_mse={val_metrics['mse_total']:.4f} | "
+            f"val_pearson_v={val_metrics['pearson_valence']:.4f} | "
+            f"val_pearson_a={val_metrics['pearson_arousal']:.4f}"
+        )
+
+        if val_metrics["mse_total"] < best_mse:
+            best_mse = val_metrics["mse_total"]
+            best_epoch = epoch
+            best_metrics = dict(val_metrics)
+            model.save_pretrained(output_dir)
+            tokenizer.save_pretrained(output_dir)
+            print(f"  [BEST] Saved model to {output_dir}")
+
+    # Save metrics and history
+    metrics_payload = {
+        "best_epoch": best_epoch,
+        "best_mse_total": best_mse,
+        **best_metrics,
+    }
+    with open(output_dir / "metrics.json", "w", encoding="utf-8") as f:
+        json.dump(metrics_payload, f, indent=2)
+
+    with open(output_dir / "training_history.json", "w", encoding="utf-8") as f:
+        json.dump(history, f, indent=2)
+
+    if label_scale is not None:
+        with open(output_dir / "label_scale.json", "w", encoding="utf-8") as f:
+            json.dump(label_scale, f, indent=2)
+
+    if args.save_pt:
+        # Save best model weights as .pt
+        best_model = AutoModelForSequenceClassification.from_pretrained(output_dir)
+        torch.save(best_model.state_dict(), output_dir / "va_regressor.pt")
+
+    print("=" * 60)
+    print("Training complete!")
+    print(f"Best epoch: {best_epoch}")
+    print(f"Best val MSE: {best_mse:.4f}")
+    print(f"Outputs saved to: {output_dir}")
+    print("=" * 60)
+
+
+if __name__ == "__main__":
+    main()

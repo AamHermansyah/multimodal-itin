@@ -1,20 +1,18 @@
 
 """
 extract_regions.py
-Precompute bottom-up-ish region features for each image and save as .npz.
+Precompute global visual features for each image and save as .npz.
 
-This uses Faster R-CNN with ResNet-101-FPN backbone as a REGION PROPOSAL MODEL.
-We then extract per-box ROI features from the model's ROI box_head output (1024-dim).
-Those features are saved to .npz as:
-  - features: [K, 1024] float16
-  - boxes:    [K, 4] float32  (in original image coordinates)
-  - scores:   [K] float32
+This uses a global ResNet backbone (resnet18/resnet50) and saves pooled features as:
+  - features: [K, D] float16   (K usually 1 for global)
+  - boxes:    [K, 4] float32   (zeros)
+  - scores:   [K] float32      (ones)
   - image_h, image_w
 
 Architecture:
-- Backbone: ResNet-101 with Feature Pyramid Network (FPN)
-- ROI features are projected through the FasterRCNN box_head, which outputs 1024-dim features.
-- In your ITIN model config, set img_dim=1024 to match these features.
+- Global backbone: ResNet-18 or ResNet-50
+- Feature dim: 512 (resnet18) or 2048 (resnet50)
+- In your ITIN model config, set img_dim accordingly (512 or 2048).
 
 Local usage (with GPU/CUDA):
   1) Ensure CUDA-enabled PyTorch is installed
@@ -24,9 +22,13 @@ Local usage (with GPU/CUDA):
     --dataset_dir: Path to dataset folder (default: ./Dataset)
     --out_dir: Path to output folder (default: ./Dataset/Bottom)
     --device: Device to use (default: cuda)
-    --viz: Save visualization outputs (sample boxes + histograms)
+    --global_backbone: Backbone for global features (resnet18/resnet50)
+    --viz: Save visualization outputs (sample images + histograms)
     --viz_samples: Number of sample images to visualize (default: 20)
     --viz_out: Output directory for visualizations (default: ./Dataset/Bottom/Visuals)
+    --max_images: Max total images to process (default: all)
+    --shuffle: Shuffle image list before limiting (default: False)
+    --overwrite: Overwrite existing .npz files (default: False)
 """
 
 from __future__ import annotations
@@ -34,16 +36,14 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 from typing import List
+import random
 
 import numpy as np
 import torch
 import torchvision
-from torchvision.models.detection import FasterRCNN
-from torchvision.models.detection.backbone_utils import resnet_fpn_backbone
-from torchvision.models import ResNet101_Weights
 from PIL import Image
 from PIL import ImageDraw, ImageFont
-from torchvision.transforms import functional as TF
+from torchvision import transforms
 
 
 def print_gpu_info():
@@ -85,85 +85,62 @@ def list_images(root: Path) -> List[Path]:
 
 
 @torch.no_grad()
-def extract_for_one(model, img_path: Path, device: torch.device, k: int = 36, score_thresh: float = 0.2):
-    # load image
+def extract_global_for_one(model, tf_img, img_path: Path, device: torch.device, k: int = 1):
     img = Image.open(img_path).convert("RGB")
     w, h = img.size
-    x = TF.to_tensor(img).to(device)
+    x = tf_img(img).unsqueeze(0).to(device)  # [1,3,224,224]
+    feat = model(x).flatten(1)  # [1, D]
+    feat_np = feat.detach().cpu().numpy().astype(np.float16)
+    if k > 1:
+        feat_np = np.repeat(feat_np, k, axis=0)
+    boxes = np.zeros((k, 4), dtype=np.float32)
+    scores = np.ones((k,), dtype=np.float32)
+    feat_norm = float(np.linalg.norm(feat_np[0])) if feat_np.size else 0.0
+    return feat_np, boxes, scores, h, w, 1, feat_norm
 
-    # get detections (boxes in original image coords)
-    det = model([x])[0]
-    boxes = det["boxes"]          # [N,4] in original coords
-    scores = det["scores"]        # [N]
-    keep = scores >= score_thresh
-    boxes = boxes[keep]
-    scores = scores[keep]
 
-    # pick top-k
-    if boxes.numel() == 0:
-        boxes = torch.zeros((0, 4), device=device)
-        scores = torch.zeros((0,), device=device)
-
-    if boxes.shape[0] > k:
-        idx = torch.argsort(scores, descending=True)[:k]
-        boxes = boxes[idx]
-        scores = scores[idx]
-
-    # --- ROI feature extraction ---
-    # We must use the SAME resizing/normalization used by the detector's transform.
-    images, _ = model.transform([x], None)  # images.tensors resized/normalized
-    resized_h, resized_w = images.image_sizes[0]
-    sx = resized_w / w
-    sy = resized_h / h
-
-    # scale boxes to resized coords for ROI pooling
-    boxes_resized = boxes.clone()
-    boxes_resized[:, 0] *= sx
-    boxes_resized[:, 2] *= sx
-    boxes_resized[:, 1] *= sy
-    boxes_resized[:, 3] *= sy
-
-    # backbone features
-    feats = model.backbone(images.tensors)
-    # ROI pooling expects list[Tensor] boxes per image in resized coords
-    pooled = model.roi_heads.box_roi_pool(feats, [boxes_resized], images.image_sizes)  # [K, 256, 7, 7]
-    roi_feats = model.roi_heads.box_head(pooled)  # [K, 1024]
-    num_kept = roi_feats.shape[0]
-
-    # pad if <k (to keep fixed size for faster training)
-    if roi_feats.shape[0] < k:
-        pad_n = k - roi_feats.shape[0]
-        roi_feats = torch.cat([roi_feats, torch.zeros((pad_n, roi_feats.shape[1]), device=device)], dim=0)
-        boxes = torch.cat([boxes, torch.zeros((pad_n, 4), device=device)], dim=0)
-        scores = torch.cat([scores, torch.zeros((pad_n,), device=device)], dim=0)
-
-    return (
-        roi_feats.detach().cpu().numpy().astype(np.float16),
-        boxes.detach().cpu().numpy().astype(np.float32),
-        scores.detach().cpu().numpy().astype(np.float32),
-        h, w,
-        int(num_kept)
-    )
+@torch.no_grad()
+def extract_global_for_one(model, tf_img, img_path: Path, device: torch.device, k: int = 1):
+    img = Image.open(img_path).convert("RGB")
+    w, h = img.size
+    x = tf_img(img).unsqueeze(0).to(device)  # [1,3,224,224]
+    feat = model(x).flatten(1)  # [1, D]
+    feat_np = feat.detach().cpu().numpy().astype(np.float16)
+    if k > 1:
+        feat_np = np.repeat(feat_np, k, axis=0)
+    boxes = np.zeros((k, 4), dtype=np.float32)
+    scores = np.ones((k,), dtype=np.float32)
+    feat_norm = float(np.linalg.norm(feat_np[0])) if feat_np.size else 0.0
+    return feat_np, boxes, scores, h, w, 1, feat_norm
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Extract region features from images using Faster R-CNN (GPU accelerated)")
+    ap = argparse.ArgumentParser(description="Extract global visual features from images (GPU accelerated)")
     ap.add_argument("--dataset_dir", type=str, default="./Dataset",
                     help='Path to dataset folder containing Images/train and Images/test (default: ./Dataset)')
     ap.add_argument("--out_dir", type=str, default="./Dataset/Bottom",
                     help='Path to output folder for extracted features (default: ./Dataset/Bottom)')
     ap.add_argument("--k", type=int, default=36,
                     help='Number of top regions to extract per image (default: 36)')
-    ap.add_argument("--score_thresh", type=float, default=0.2,
-                    help='Minimum detection score threshold (default: 0.2)')
     ap.add_argument("--device", type=str, default="cuda",
                     help='Device to use: cuda or cpu (default: cuda)')
+    ap.add_argument("--global_backbone", type=str, default="resnet50",
+                    choices=["resnet18", "resnet50"],
+                    help="Backbone for global features (default: resnet50)")
     ap.add_argument("--viz", action="store_true", default=False,
                     help="Save visualization outputs (sample boxes + histograms)")
     ap.add_argument("--viz_samples", type=int, default=20,
                     help="Number of sample images to visualize (default: 20)")
     ap.add_argument("--viz_out", type=str, default="./Dataset/Bottom/Visuals",
                     help="Output directory for visualizations (default: ./Dataset/Bottom/Visuals)")
+    ap.add_argument("--max_images", type=int, default=None,
+                    help="Max total images to process across train+test (default: all)")
+    ap.add_argument("--shuffle", action="store_true", default=False,
+                    help="Shuffle image list before limiting (default: False)")
+    ap.add_argument("--seed", type=int, default=42,
+                    help="Random seed for shuffling (default: 42)")
+    ap.add_argument("--overwrite", action="store_true", default=False,
+                    help="Overwrite existing .npz files (default: False)")
     args = ap.parse_args()
 
     # Print GPU information
@@ -192,41 +169,47 @@ def main():
         device = torch.device("cpu")
         print(f"\n[INFO] Using CPU (this will be slower)")
     
-    print("\nLoading Faster R-CNN with ResNet-101 backbone...")
-    
-    # Build ResNet-101 FPN backbone with pretrained weights
-    backbone = resnet_fpn_backbone(
-        backbone_name='resnet101',
-        weights=ResNet101_Weights.IMAGENET1K_V2,
-        trainable_layers=3  # Freeze early layers for efficiency
-    )
-    
-    # Create Faster R-CNN with ResNet-101 backbone
-    # num_classes=91 for COCO pretrained compatibility
-    model = FasterRCNN(
-        backbone,
-        num_classes=91,  # COCO classes
-    )
-    
-    print("[INFO] Backbone: ResNet-101 with FPN")
-    print("[INFO] Feature dimension: 1024")
-    model.to(device).eval()
-    print("Model loaded successfully!")
+    print(f"\nLoading Global Backbone: {args.global_backbone}...")
+    if args.global_backbone == "resnet18":
+        base = torchvision.models.resnet18(weights="DEFAULT")
+        global_dim = 512
+    else:
+        base = torchvision.models.resnet50(weights="DEFAULT")
+        global_dim = 2048
+    # Remove classification head -> global pooled features
+    global_model = torch.nn.Sequential(*list(base.children())[:-1]).to(device).eval()
+    global_tf = transforms.Compose([
+        transforms.Resize((224, 224)),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406],
+                             std=[0.229, 0.224, 0.225]),
+    ])
+    print(f"[INFO] Global feature dimension: {global_dim}")
+    if args.k != 1:
+        print(f"[WARN] Global mode detected. Consider setting --k 1 (current: {args.k}).")
 
     # Visualization containers
-    scores_all: List[float] = []
     counts_all: List[int] = []
+    feature_norms: List[float] = []
     viz_saved = 0
     if args.viz:
         viz_root = Path(args.viz_out).resolve()
         viz_root.mkdir(parents=True, exist_ok=True)
 
+    remaining = args.max_images
     for split_root, split_name in [(img_train, "train"), (img_test, "test")]:
         if not split_root.exists():
             print(f"[WARN] Missing folder: {split_root}")
             continue
 
         images = list_images(split_root)
+        if args.shuffle:
+            random.Random(args.seed).shuffle(images)
+        if remaining is not None:
+            if remaining <= 0:
+                break
+            images = images[:remaining]
+            remaining -= len(images)
         print(f"\nFound {len(images)} images in {split_root}")
 
         for i, img_path in enumerate(images, 1):
@@ -236,16 +219,16 @@ def main():
             out_path = out_path.with_suffix(".npz")  # Bottom/Images/train/Class/file.npz
             out_path.parent.mkdir(parents=True, exist_ok=True)
 
-            if out_path.exists():
+            if out_path.exists() and not args.overwrite:
                 continue
 
             try:
-                feats, boxes, scores, h, w, num_kept = extract_for_one(
-                    model=model,
+                feats, boxes, scores, h, w, num_kept, feat_norm = extract_global_for_one(
+                    model=global_model,
+                    tf_img=global_tf,
                     img_path=img_path,
                     device=device,
-                    k=args.k,
-                    score_thresh=args.score_thresh
+                    k=args.k
                 )
                 np.savez(
                     out_path,
@@ -257,19 +240,20 @@ def main():
                 )
                 if args.viz:
                     counts_all.append(num_kept)
-                    if num_kept > 0:
-                        scores_all.extend(scores[:num_kept].tolist())
+                    if feat_norm is not None:
+                        feature_norms.append(feat_norm)
                     if viz_saved < args.viz_samples:
-                        # Save visualization with boxes
+                        # Save visualization with info text
                         try:
                             img = Image.open(img_path).convert("RGB")
                             draw = ImageDraw.Draw(img)
                             font = ImageFont.load_default()
-                            for b, s in zip(boxes[:num_kept], scores[:num_kept]):
-                                x1, y1, x2, y2 = [int(v) for v in b.tolist()]
-                                draw.rectangle([x1, y1, x2, y2], outline="red", width=2)
-                                draw.text((x1 + 2, y1 + 2), f"{s:.2f}", fill="red", font=font)
-                            viz_path = viz_root / f"{split_name}_{img_path.stem}_boxes.png"
+                            text = f"Global feat (norm={feat_norm:.2f})" if feat_norm is not None else "Global feat"
+                            bbox = draw.textbbox((0, 0), text, font=font)
+                            pad = 4
+                            draw.rectangle([0, 0, bbox[2] + pad * 2, bbox[3] + pad * 2], fill=(255, 255, 255))
+                            draw.text((pad, pad), text, fill=(0, 0, 0), font=font)
+                            viz_path = viz_root / f"{split_name}_{img_path.stem}_global.png"
                             img.save(viz_path)
                             viz_saved += 1
                         except Exception as e:
@@ -291,37 +275,28 @@ def main():
     if args.viz:
         try:
             import matplotlib.pyplot as plt
+            import json
 
-            if scores_all:
+            if feature_norms:
                 plt.figure(figsize=(6, 4))
-                plt.hist(scores_all, bins=30, color="steelblue", alpha=0.8)
-                plt.xlabel("Detection Score")
+                plt.hist(feature_norms, bins=30, color="purple", alpha=0.8)
+                plt.xlabel("Feature Norm")
                 plt.ylabel("Count")
-                plt.title("Region Score Distribution")
+                plt.title("Global Feature Norm Distribution")
                 plt.grid(alpha=0.3)
                 plt.tight_layout()
-                plt.savefig(viz_root / "region_scores_hist.png", dpi=150)
+                plt.savefig(viz_root / "global_feature_norms_hist.png", dpi=150)
                 plt.close()
 
-            if counts_all:
-                plt.figure(figsize=(6, 4))
-                plt.hist(counts_all, bins=30, color="seagreen", alpha=0.8)
-                plt.xlabel("Regions per Image")
-                plt.ylabel("Count")
-                plt.title("Region Count Distribution")
-                plt.grid(alpha=0.3)
-                plt.tight_layout()
-                plt.savefig(viz_root / "region_counts_hist.png", dpi=150)
-                plt.close()
+            stats = {
+                "mode": "global",
+                "num_images": len(counts_all),
+                "avg_regions": float(np.mean(counts_all)) if counts_all else 1.0,
+                "feature_norm_mean": float(np.mean(feature_norms)) if feature_norms else 0.0,
+                "feature_norm_std": float(np.std(feature_norms)) if feature_norms else 0.0,
+            }
 
             with open(viz_root / "region_stats.json", "w", encoding="utf-8") as f:
-                stats = {
-                    "num_images": len(counts_all),
-                    "avg_regions": float(np.mean(counts_all)) if counts_all else 0.0,
-                    "score_mean": float(np.mean(scores_all)) if scores_all else 0.0,
-                    "score_std": float(np.std(scores_all)) if scores_all else 0.0,
-                }
-                import json
                 json.dump(stats, f, indent=2)
         except Exception as e:
             print(f"[WARN] Failed to save region visualizations: {e}")

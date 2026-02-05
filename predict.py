@@ -38,12 +38,8 @@ import math
 import numpy as np
 import torch
 import torchvision
-from torchvision.models.detection import FasterRCNN
-from torchvision.models.detection.backbone_utils import resnet_fpn_backbone
-from torchvision.models import ResNet101_Weights
 from torchvision import transforms
 from PIL import Image, ImageDraw, ImageFont
-from torchvision.transforms import functional as TF
 from transformers import BertTokenizer, BertModel, AutoTokenizer, AutoModelForSequenceClassification
 
 from itin_model import ITINConfig, ITINEmotionClassifier
@@ -78,104 +74,84 @@ def setup_predict_folders(base_dir: Path):
     return predict_dir
 
 
-def extract_single_image_features(img_path: Path, model, device, k: int = 36, score_thresh: float = 0.2):
+def extract_single_image_global_features(img_path: Path, model, tf_img, device, k: int = 1):
     """
-    Extract region features from a single image using Faster R-CNN ResNet-101.
-    Returns: features [K, 1024], boxes [K, 4], scores [K], h, w
+    Extract global features from a single image using a ResNet backbone.
+    Returns: features [K, D], boxes [K, 4] (zeros), scores [K] (ones), h, w
     """
     img = Image.open(img_path).convert("RGB")
     w, h = img.size
-    x = TF.to_tensor(img).to(device)
-    
+    x = tf_img(img).unsqueeze(0).to(device)
+
     model.eval()
     with torch.no_grad():
-        # Get detections (boxes in original image coords)
-        det = model([x])[0]
-        boxes = det["boxes"]          # [N, 4] in original coords
-        scores = det["scores"]        # [N]
-        
-        # Filter by score
-        keep = scores >= score_thresh
-        boxes = boxes[keep]
-        scores = scores[keep]
-        
-        # Handle empty detections
-        if boxes.numel() == 0:
-            boxes = torch.zeros((0, 4), device=device)
-            scores = torch.zeros((0,), device=device)
-        
-        # Keep top-k
-        if boxes.shape[0] > k:
-            idx = torch.argsort(scores, descending=True)[:k]
-            boxes = boxes[idx]
-            scores = scores[idx]
-        
-        # --- ROI feature extraction ---
-        # Use the same resizing/normalization as the detector's transform
-        images, _ = model.transform([x], None)
-        resized_h, resized_w = images.image_sizes[0]
-        sx = resized_w / w
-        sy = resized_h / h
-        
-        # Scale boxes to resized coords for ROI pooling
-        boxes_resized = boxes.clone()
-        boxes_resized[:, 0] *= sx
-        boxes_resized[:, 2] *= sx
-        boxes_resized[:, 1] *= sy
-        boxes_resized[:, 3] *= sy
-        
-        # Backbone features
-        feats = model.backbone(images.tensors)
-        
-        # ROI pooling
-        pooled = model.roi_heads.box_roi_pool(feats, [boxes_resized], images.image_sizes)
-        roi_feats = model.roi_heads.box_head(pooled)  # [K, 1024]
-        
-        # Pad if < k
-        if roi_feats.shape[0] < k:
-            pad_n = k - roi_feats.shape[0]
-            roi_feats = torch.cat([roi_feats, torch.zeros((pad_n, roi_feats.shape[1]), device=device)], dim=0)
-            boxes = torch.cat([boxes, torch.zeros((pad_n, 4), device=device)], dim=0)
-            scores = torch.cat([scores, torch.zeros((pad_n,), device=device)], dim=0)
-        
-        return (
-            roi_feats.detach().cpu().numpy().astype(np.float16),
-            boxes.detach().cpu().numpy().astype(np.float32),
-            scores.detach().cpu().numpy().astype(np.float32),
-            h, w
-        )
+        feat = model(x).flatten(1)  # [1, D]
+        feat = feat.detach().cpu().numpy().astype(np.float16)
+        if k > 1:
+            feat = np.repeat(feat, k, axis=0)
+        boxes = np.zeros((k, 4), dtype=np.float32)
+        scores = np.ones((k,), dtype=np.float32)
+        return feat, boxes, scores, h, w
 
 
-def load_fasterrcnn_resnet101(device):
-    """Load Faster R-CNN with ResNet-101 backbone for feature extraction."""
-    print("\n[INFO] Loading Faster R-CNN ResNet-101 for feature extraction...")
-    
-    backbone = resnet_fpn_backbone(
-        backbone_name='resnet101',
-        weights=ResNet101_Weights.IMAGENET1K_V2,
-        trainable_layers=3
-    )
-    
-    model = FasterRCNN(backbone, num_classes=91)
-    model.to(device).eval()
-    
-    print("[INFO] Faster R-CNN loaded!")
-    return model
+def load_global_backbone(backbone_name: str, device):
+    """Load a ResNet backbone for global feature extraction."""
+    print(f"\n[INFO] Loading Global Backbone: {backbone_name}...")
+    if backbone_name == "resnet18":
+        base = torchvision.models.resnet18(weights="DEFAULT")
+        dim = 512
+    else:
+        base = torchvision.models.resnet50(weights="DEFAULT")
+        dim = 2048
+    model = torch.nn.Sequential(*list(base.children())[:-1]).to(device).eval()
+    tf_img = transforms.Compose([
+        transforms.Resize((224, 224)),
+        transforms.ToTensor(),
+        transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+    ])
+    print(f"[INFO] Global backbone loaded! Feature dim: {dim}")
+    return model, tf_img, dim
 
 
-def generate_npz_if_needed(img_path: Path, npz_dir: Path, frcnn_model, device, k: int = 36):
+def generate_npz_if_needed(
+    img_path: Path,
+    npz_dir: Path,
+    device,
+    k: int = 1,
+    global_model=None,
+    global_tf=None,
+    expected_dim: Optional[int] = None,
+    expected_k: Optional[int] = None,
+    overwrite: bool = False,
+):
     """Generate .npz features for an image if not already present."""
     stem = img_path.stem
     npz_path = npz_dir / f"{stem}.npz"
     
-    if npz_path.exists():
-        print(f"  [✓] Features already exist: {npz_path.name}")
-        return npz_path
+    if npz_path.exists() and not overwrite:
+        # Check if existing feature shape matches expected config
+        if expected_dim is not None or expected_k is not None:
+            try:
+                data = np.load(npz_path)
+                feats = data["features"]
+                dim_ok = True if expected_dim is None else (feats.shape[-1] == expected_dim)
+                k_ok = True if expected_k is None else (feats.shape[0] == expected_k)
+                if dim_ok and k_ok:
+                    print(f"  [✓] Features already exist: {npz_path.name}")
+                    return npz_path
+                print(f"  [!] Feature mismatch detected for {npz_path.name} (shape={feats.shape}), regenerating...")
+                overwrite = True
+            except Exception as e:
+                print(f"  [WARN] Failed to read {npz_path.name}: {e}. Regenerating...")
+                overwrite = True
+        else:
+            print(f"  [✓] Features already exist: {npz_path.name}")
+            return npz_path
     
     print(f"  [→] Extracting features for: {img_path.name}...")
     
-    features, boxes, scores, h, w = extract_single_image_features(
-        img_path, frcnn_model, device, k=k
+    features, boxes, scores, h, w = extract_single_image_global_features(
+        img_path, global_model, global_tf, device, k=k
     )
     
     np.savez_compressed(
@@ -431,8 +407,11 @@ def main():
                     help="Specific files to predict (e.g., '1.png' '2.jpg'). If not specified, predicts all.")
     ap.add_argument("--device", type=str, default="cuda",
                     help="Device to use (cuda/cpu)")
-    ap.add_argument("--k", type=int, default=36,
-                    help="Number of regions to extract")
+    ap.add_argument("--k", type=int, default=1,
+                    help="Number of features to extract (global, default: 1)")
+    ap.add_argument("--global_backbone", type=str, default="resnet50",
+                    choices=["resnet18", "resnet50"],
+                    help="Backbone for global features (default: resnet50)")
     ap.add_argument("--max_len", type=int, default=64,
                     help="Max text sequence length")
     ap.add_argument("--va_model_dir", type=str, default="./Dataset/Checkpoints/va_regressor",
@@ -447,6 +426,8 @@ def main():
                     help="Output directory for prediction visuals")
     ap.add_argument("--viz_samples", type=int, default=12,
                     help="Max number of samples to include in grid visualization")
+    ap.add_argument("--overwrite_npz", action="store_true", default=False,
+                    help="Force regenerate .npz features even if they exist")
     args = ap.parse_args()
     
     print_header()
@@ -503,23 +484,31 @@ def main():
     for f in image_files:
         print(f"  - {f.name}")
     
-    # Load Faster R-CNN for feature extraction
-    frcnn_model = load_fasterrcnn_resnet101(device)
-    
-    # Generate .npz features for all images
-    print("\n[STEP 1] Generating region features...")
+    # Load checkpoint early
+    checkpoint = torch.load(checkpoint_path, map_location=device)
+    cfg_dict = checkpoint["cfg"]
+    class_names = checkpoint["classes"]
+
+    if args.k != 1:
+        print(f"[WARN] Global features detected. Consider setting --k 1 (current: {args.k}).")
+
+    # Generate .npz features for all images (global mode only)
+    print("\n[STEP 1] Generating features (global)...")
+    global_model, global_tf, _ = load_global_backbone(args.global_backbone, device)
+    expected_dim = int(cfg_dict.get("img_dim", 2048))
+    expected_k = args.k
     for img_path in image_files:
-        generate_npz_if_needed(img_path, npz_dir, frcnn_model, device, k=args.k)
-    
-    # Free FRCNN memory
-    del frcnn_model
+        generate_npz_if_needed(
+            img_path, npz_dir, device, k=args.k,
+            global_model=global_model, global_tf=global_tf,
+            expected_dim=expected_dim, expected_k=expected_k,
+            overwrite=args.overwrite_npz
+        )
+    del global_model
     torch.cuda.empty_cache()
     
     # Load ITIN model
     print("\n[STEP 2] Loading ITIN model...")
-    checkpoint = torch.load(checkpoint_path, map_location=device)
-    cfg_dict = checkpoint["cfg"]
-    class_names = checkpoint["classes"]
     
     print(f"  Classes: {class_names}")
     
@@ -533,6 +522,7 @@ def main():
     model.load_state_dict(checkpoint["state_dict"])
     model.eval()
     print("  ITIN model loaded!")
+
 
     # Optional VA regressor (if model expects VA)
     use_va = bool(getattr(cfg, "use_va", False))

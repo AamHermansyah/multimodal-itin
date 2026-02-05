@@ -1,31 +1,31 @@
 [
   {
     "file": "1.jpg",
-    "text": "Mother was lying crying on a chair",
+    "text": "Mother was lying on a chair",
     "prediction": "Sadness",
-    "confidence": 0.9999096393585205,
+    "confidence": 0.9973101615905762,
     "probabilities": {
-      "Happiness": 9.031120862346143e-05,
-      "Sadness": 0.9999096393585205
+      "Happiness": 0.0026898279320448637,
+      "Sadness": 0.9973101615905762
     },
     "va": {
-      "valence": 1.9898324012756348,
-      "arousal": 3.2824175357818604
+      "valence": 2.6054134368896484,
+      "arousal": 2.9099671840667725
     },
     "va_z": {
-      "z_valence": -1.1395986406270313,
-      "z_arousal": -0.16919718065142372
+      "z_valence": -0.47774451673978585,
+      "z_arousal": -1.652503257198957
     },
-    "va_emotion_8": "Sad"
+    "va_emotion_8": "Calm"
   },
   {
     "file": "2.jpg",
     "text": "I'm crying happily on my birthday",
     "prediction": "Happiness",
-    "confidence": 0.9999531507492065,
+    "confidence": 0.9995019435882568,
     "probabilities": {
-      "Happiness": 0.9999531507492065,
-      "Sadness": 4.680977144744247e-05
+      "Happiness": 0.9995019435882568,
+      "Sadness": 0.0004980665980838239
     },
     "va": {
       "valence": 3.58182430267334,

@@ -3,8 +3,8 @@
 itin_model.py
 Core model components for ITIN-style region–word fusion + emotion classification.
 
-Designed for Google Colab:
-- Uses torchvision Faster R-CNN precomputed region features (.npz) (default img_dim=1024).
+Designed for local training:
+- Uses global ResNet precomputed features (.npz) (default img_dim=2048 for resnet50).
 - Uses BERT-base-uncased + BiGRU for token features and context.
 - Uses ITIN-like cross-modal alignment (QKV attention) + adaptive gating.
 
@@ -277,6 +277,7 @@ class ITINConfig:
     use_va: bool = False         # include valence-arousal features
     va_dim: int = 2              # VA input dimension
     va_proj_dim: int = 64        # projection size for VA features
+    feature_mode: str = "global"   # global features (for feature extraction consistency)
 
 
 class ITINEmotionClassifier(nn.Module):

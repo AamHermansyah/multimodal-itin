@@ -2,7 +2,7 @@
 """
 train_itin.py
 Train ITIN-style multimodal emotion classifier using:
-- region features (.npz) produced by extract_regions.py
+- global image features (.npz) produced by extract_regions.py
 - images (for global image context)
 - texts from CSV (Emotion_Train.csv)
 - optional VA features from extract_va.py (va_train.csv / va_test.csv)
@@ -234,10 +234,10 @@ def load_va_map(va_path: Path) -> Dict[str, np.ndarray]:
 class EmotionMultimodalDataset(Dataset):
     """
     Uses folder structure for labels and CSV for text.
-    Requires .npz region features.
+    Requires .npz global features.
 
     Each sample returns:
-      region_feats: [K, img_dim] float32
+      region_feats: [K, img_dim] float32 (global features)
       input_ids:    [max_len]    int64
       attn_mask:    [max_len]    int64
       image_tensor: [3,224,224]  float32
@@ -863,6 +863,8 @@ def main():
                     help='Region feature dimension (default: 1024)')
     ap.add_argument("--num_classes", type=int, default=2,
                     help='Number of emotion classes (default: 2)')
+    ap.add_argument("--feature_mode", type=str, default="global", choices=["global"],
+                    help="Feature extraction mode used to create .npz (default: global)")
     ap.add_argument("--use_va", action="store_true", default=False,
                     help="Use VA features (requires extract_va.py outputs)")
     ap.add_argument("--va_dir", type=str, default="./Dataset/VA",
@@ -953,7 +955,8 @@ def main():
         freeze_bert=args.freeze_bert,
         dropout=args.dropout,
         use_va=args.use_va,
-        va_proj_dim=args.va_proj_dim
+        va_proj_dim=args.va_proj_dim,
+        feature_mode=args.feature_mode
     )
     model = ITINEmotionClassifier(cfg, bert=bert, resnet18=resnet18).to(device)
     print("ITIN model initialized!")

@@ -272,8 +272,8 @@ class ITINConfig:
     num_classes: int = 2         # Happiness/Sadness (adaptable)
     freeze_bert: bool = True
     dropout: float = 0.1
-    w_img_branch: float = 0.2    # weight of (fused + global_image) branch
-    w_txt_branch: float = 0.8    # weight of (fused + text_context) branch
+    w_img_branch: float = 0.5    # weight of (fused + global_image) branch
+    w_txt_branch: float = 0.5    # weight of (fused + text_context) branch
     use_va: bool = False         # include valence-arousal features
     va_dim: int = 2              # VA input dimension
     va_proj_dim: int = 64        # projection size for VA features

@@ -3,10 +3,10 @@
     "file": "1.jpg",
     "text": "Mother was lying on a chair",
     "prediction": "Sadness",
-    "confidence": 0.9973101615905762,
+    "confidence": 0.9547273516654968,
     "probabilities": {
-      "Happiness": 0.0026898279320448637,
-      "Sadness": 0.9973101615905762
+      "Happiness": 0.04527260363101959,
+      "Sadness": 0.9547273516654968
     },
     "va": {
       "valence": 2.6054134368896484,
@@ -22,10 +22,10 @@
     "file": "2.jpg",
     "text": "I'm crying happily on my birthday",
     "prediction": "Happiness",
-    "confidence": 0.9995019435882568,
+    "confidence": 0.9996997117996216,
     "probabilities": {
-      "Happiness": 0.9995019435882568,
-      "Sadness": 0.0004980665980838239
+      "Happiness": 0.9996997117996216,
+      "Sadness": 0.000300335610518232
     },
     "va": {
       "valence": 3.58182430267334,

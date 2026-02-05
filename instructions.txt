@@ -7,17 +7,18 @@ pip install torch torchvision torchaudio --index-url https://download.pytorch.or
 # Install library
 pip install -r requirements.txt
 
-# Extract region features
-python extract_regions.py --dataset_dir "./Dataset" --k 36 --score_thresh 0.2
+# Extract region features (+ visualizations)
+python extract_regions.py --dataset_dir "./Dataset" --k 36 --score_thresh 0.2 --viz --viz_samples 20 --viz_out "./Dataset/Bottom/Visuals"
 
-# Train ITIN model
-python train_itin.py --epochs 10 --batch_size 16 --use_va
+# Train ITIN model (+ all evaluation visuals, calibration, error gallery)
+python train_itin.py --epochs 20 --batch_size 16 --use_va --error_gallery_max 16 --error_gallery_cols 4
 
-# Train VA regressor (EmoBank)
-python train_va_regressor.py --epochs 5 --batch_size 16
+# Train VA regressor (EmoBank) (+ visualizations)
+python train_va_regressor.py --epochs 10 --batch_size 16 --loss_type ccc_mse --ccc_weight 0.5
 
-# Extract VA features for dataset texts
+# Extract VA features for dataset texts (+ distributions + density contour)
 python extract_va.py --dataset_dir "./Dataset" --va_model_dir "./Dataset/Checkpoints/va_regressor"
 
-# Predict
-python predict.py
+
+# Predict (+ sample prediction visuals)
+python predict.py --viz --viz_dir "./Dataset/Predict/Visuals" --viz_samples 12 --va_model_dir "./Dataset/Checkpoints/va_regressor" --va_stats "./Dataset/VA/va_summary.json"

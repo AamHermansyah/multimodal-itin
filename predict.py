@@ -33,6 +33,7 @@ import argparse
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 import json
+import math
 
 import numpy as np
 import torch
@@ -41,7 +42,7 @@ from torchvision.models.detection import FasterRCNN
 from torchvision.models.detection.backbone_utils import resnet_fpn_backbone
 from torchvision.models import ResNet101_Weights
 from torchvision import transforms
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 from torchvision.transforms import functional as TF
 from transformers import BertTokenizer, BertModel, AutoTokenizer, AutoModelForSequenceClassification
 
@@ -206,6 +207,102 @@ def load_label_scale(model_dir: Path):
     return None
 
 
+def load_va_stats(stats_path: Path):
+    if stats_path.exists():
+        with open(stats_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return None
+
+
+def zscore_value(x, mean, std, eps=1e-8):
+    return (x - mean) / (std + eps)
+
+
+def quantile_level(x, q33, q66):
+    if x < q33:
+        return "low"
+    if x > q66:
+        return "high"
+    return "mid"
+
+
+def map_va_to_8(valence, arousal, stats=None):
+    """
+    Map VA to 8 labels using z-score if possible; fallback to quantiles.
+    Returns (label, z_dict or None).
+    """
+    z_dict = None
+    if stats:
+        v_stats = stats.get("valence", {})
+        a_stats = stats.get("arousal", {})
+        v_std = v_stats.get("std", None)
+        a_std = a_stats.get("std", None)
+        v_mean = v_stats.get("mean", None)
+        a_mean = a_stats.get("mean", None)
+        if v_std is not None and a_std is not None and v_mean is not None and a_mean is not None:
+            if v_std > 1e-6 and a_std > 1e-6:
+                z_v = zscore_value(valence, v_mean, v_std)
+                z_a = zscore_value(arousal, a_mean, a_std)
+                z_dict = {"z_valence": float(z_v), "z_arousal": float(z_a)}
+
+                def level(z):
+                    if z >= 0.5:
+                        return "high"
+                    if z <= -0.5:
+                        return "low"
+                    return "mid"
+
+                v_level = level(z_v)
+                a_level = level(z_a)
+
+                if v_level == "high" and a_level == "high":
+                    return "Excited", z_dict
+                if v_level == "high" and a_level == "mid":
+                    return "Happy", z_dict
+                if v_level == "high" and a_level == "low":
+                    return "Relaxed", z_dict
+                if v_level == "mid" and a_level == "low":
+                    return "Calm", z_dict
+                if v_level == "low" and a_level == "high":
+                    return "Tense", z_dict
+                if v_level == "low" and a_level == "mid":
+                    return "Sad", z_dict
+                if v_level == "low" and a_level == "low":
+                    return "Depressed", z_dict
+                if v_level == "mid" and a_level == "high":
+                    return "Angry", z_dict
+
+        # Quantile fallback
+        v_q33 = v_stats.get("q33", None)
+        v_q66 = v_stats.get("q66", None)
+        a_q33 = a_stats.get("q33", None)
+        a_q66 = a_stats.get("q66", None)
+        if None not in (v_q33, v_q66, a_q33, a_q66):
+            v_level = quantile_level(valence, v_q33, v_q66)
+            a_level = quantile_level(arousal, a_q33, a_q66)
+            if v_level == "high" and a_level == "high":
+                return "Excited", z_dict
+            if v_level == "high" and a_level == "mid":
+                return "Happy", z_dict
+            if v_level == "high" and a_level == "low":
+                return "Relaxed", z_dict
+            if v_level == "mid" and a_level == "low":
+                return "Calm", z_dict
+            if v_level == "low" and a_level == "high":
+                return "Tense", z_dict
+            if v_level == "low" and a_level == "mid":
+                return "Sad", z_dict
+            if v_level == "low" and a_level == "low":
+                return "Depressed", z_dict
+            if v_level == "mid" and a_level == "high":
+                return "Angry", z_dict
+
+    # Fallback if no stats
+    if valence >= 0 and arousal >= 0:
+        return "Happy", z_dict
+    return "Sad", z_dict
+
+
 def denormalize_va(preds, label_scale):
     vmin = label_scale["valence"]["min"]
     vmax = label_scale["valence"]["max"]
@@ -232,6 +329,71 @@ def predict_va(text: str, va_tokenizer, va_model, device, max_len: int, label_sc
     if label_scale is not None:
         preds = denormalize_va(preds, label_scale)
     return preds
+
+
+def _wrap_text(text: str, max_len: int = 60) -> str:
+    if len(text) <= max_len:
+        return text
+    return text[:max_len - 3] + "..."
+
+
+def save_prediction_visual(img_path: Path, text: str, pred: str, confidence: float,
+                           va_values=None, va_label=None, out_path: Path = None):
+    img = Image.open(img_path).convert("RGB")
+    draw = ImageDraw.Draw(img)
+    font = ImageFont.load_default()
+
+    lines = [
+        f"Pred: {pred} ({confidence*100:.1f}%)",
+    ]
+    if va_values is not None:
+        lines.append(f"VA: v={va_values[0]:.3f}, a={va_values[1]:.3f}")
+    if va_label is not None:
+        lines.append(f"VA-8: {va_label}")
+    if text:
+        lines.append(f"Text: {_wrap_text(text)}")
+
+    # Compute text block size
+    padding = 6
+    text_width = 0
+    text_height = 0
+    for line in lines:
+        bbox = draw.textbbox((0, 0), line, font=font)
+        text_width = max(text_width, bbox[2] - bbox[0])
+        text_height += (bbox[3] - bbox[1]) + 2
+
+    rect_w = text_width + padding * 2
+    rect_h = text_height + padding * 2
+
+    # Draw background box (top-left)
+    draw.rectangle([0, 0, rect_w, rect_h], fill=(255, 255, 255))
+
+    # Draw text lines
+    y = padding
+    for line in lines:
+        draw.text((padding, y), line, fill=(0, 0, 0), font=font)
+        y += 12
+
+    if out_path:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        img.save(out_path)
+
+
+def save_prediction_grid(image_paths: List[Path], out_path: Path, cols: int = 2):
+    if not image_paths:
+        return
+    images = [Image.open(p).convert("RGB") for p in image_paths]
+    w, h = images[0].size
+    rows = math.ceil(len(images) / cols)
+    grid = Image.new("RGB", (cols * w, rows * h), (255, 255, 255))
+
+    for idx, im in enumerate(images):
+        r = idx // cols
+        c = idx % cols
+        grid.paste(im, (c * w, r * h))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    grid.save(out_path)
 
 
 @torch.no_grad()
@@ -277,6 +439,14 @@ def main():
                     help="VA regressor model directory (default: ./Dataset/Checkpoints/va_regressor)")
     ap.add_argument("--va_max_len", type=int, default=128,
                     help="Max sequence length for VA model (default: 128)")
+    ap.add_argument("--va_stats", type=str, default="./Dataset/VA/va_summary.json",
+                    help="VA stats JSON for z-score/quantile mapping (default: ./Dataset/VA/va_summary.json)")
+    ap.add_argument("--viz", action="store_true", default=False,
+                    help="Save visualization images for predictions")
+    ap.add_argument("--viz_dir", type=str, default="./Dataset/Predict/Visuals",
+                    help="Output directory for prediction visuals")
+    ap.add_argument("--viz_samples", type=int, default=12,
+                    help="Max number of samples to include in grid visualization")
     args = ap.parse_args()
     
     print_header()
@@ -289,6 +459,7 @@ def main():
     img_dir = predict_dir / "Images"
     txt_dir = predict_dir / "Texts"
     npz_dir = predict_dir / "Bottom"
+    viz_dir = Path(args.viz_dir).resolve()
     
     # Check checkpoint
     if not checkpoint_path.exists():
@@ -368,6 +539,7 @@ def main():
     va_tokenizer = None
     va_model = None
     va_label_scale = None
+    va_stats = None
     if use_va:
         va_model_dir = Path(args.va_model_dir).resolve()
         if not va_model_dir.exists():
@@ -381,6 +553,9 @@ def main():
         va_label_scale = load_label_scale(va_model_dir)
         if va_label_scale:
             print("[INFO] Detected label_scale.json for VA model (will denormalize).")
+        va_stats = load_va_stats(Path(args.va_stats))
+        if va_stats:
+            print(f"[INFO] Loaded VA stats for mapping: {args.va_stats}")
     
     # Image transform
     img_transform = transforms.Compose([
@@ -394,6 +569,7 @@ def main():
     print("-" * 60)
     
     results = []
+    viz_images: List[Path] = []
     for img_path in image_files:
         stem = img_path.stem
         
@@ -424,11 +600,14 @@ def main():
         # VA features (if enabled)
         va_tensor = None
         va_values = None
+        va_label = None
+        va_z = None
         if use_va:
             va_values = predict_va(
                 text, va_tokenizer, va_model, device, max_len=args.va_max_len, label_scale=va_label_scale
             )
             va_tensor = torch.tensor(va_values, dtype=torch.float32)
+            va_label, va_z = map_va_to_8(float(va_values[0]), float(va_values[1]), va_stats)
         
         # Predict
         pred_class, confidence, all_probs = predict_sample(
@@ -444,8 +623,12 @@ def main():
         }
         if va_values is not None:
             result["va"] = {"valence": float(va_values[0]), "arousal": float(va_values[1])}
+            if va_z is not None:
+                result["va_z"] = va_z
+            if va_label is not None:
+                result["va_emotion_8"] = va_label
         results.append(result)
-        
+
         # Print result
         print(f"\n📷 {img_path.name}")
         if text:
@@ -455,6 +638,22 @@ def main():
         print(f"   🎯 Prediction: {pred_class} ({confidence*100:.1f}%)")
         if va_values is not None:
             print(f"   📈 VA: valence={va_values[0]:.3f}, arousal={va_values[1]:.3f}")
+            if va_label is not None:
+                print(f"   🧭 VA-8: {va_label}")
+
+        # Save visualization
+        if args.viz:
+            out_path = viz_dir / f"{img_path.stem}_pred.png"
+            save_prediction_visual(
+                img_path=img_path,
+                text=text,
+                pred=pred_class,
+                confidence=confidence,
+                va_values=va_values,
+                va_label=va_label,
+                out_path=out_path
+            )
+            viz_images.append(out_path)
         
         # Show top 3 probabilities
         sorted_probs = sorted(all_probs.items(), key=lambda x: x[1], reverse=True)[:3]
@@ -482,6 +681,13 @@ def main():
     with open(results_file, 'w', encoding='utf-8') as f:
         json.dump(results, f, indent=2, ensure_ascii=False)
     print(f"\n📁 Results saved to: {results_file}")
+
+    # Save grid visualization
+    if args.viz and viz_images:
+        grid_images = viz_images[:args.viz_samples]
+        grid_path = viz_dir / "predictions_grid.png"
+        save_prediction_grid(grid_images, grid_path, cols=2)
+        print(f"\n📁 Prediction visuals saved to: {viz_dir}")
     
     print("=" * 60)
 

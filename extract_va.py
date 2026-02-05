@@ -184,6 +184,84 @@ def process_split(
     return df
 
 
+def plot_va_distributions(df_train: pd.DataFrame, df_test: pd.DataFrame, out_dir: Path):
+    try:
+        import matplotlib.pyplot as plt
+    except Exception as e:
+        print(f"[WARN] matplotlib not available for plotting: {e}")
+        return
+
+    # Valence histogram
+    plt.figure(figsize=(6, 4))
+    if not df_train.empty:
+        plt.hist(df_train["valence"], bins=30, alpha=0.6, label="train")
+    if not df_test.empty:
+        plt.hist(df_test["valence"], bins=30, alpha=0.6, label="test")
+    plt.xlabel("Valence")
+    plt.ylabel("Count")
+    plt.title("Valence Distribution")
+    plt.legend()
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(out_dir / "valence_distribution.png", dpi=150)
+    plt.close()
+
+    # Arousal histogram
+    plt.figure(figsize=(6, 4))
+    if not df_train.empty:
+        plt.hist(df_train["arousal"], bins=30, alpha=0.6, label="train")
+    if not df_test.empty:
+        plt.hist(df_test["arousal"], bins=30, alpha=0.6, label="test")
+    plt.xlabel("Arousal")
+    plt.ylabel("Count")
+    plt.title("Arousal Distribution")
+    plt.legend()
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(out_dir / "arousal_distribution.png", dpi=150)
+    plt.close()
+
+    # Joint VA scatter
+    plt.figure(figsize=(6, 5))
+    if not df_train.empty:
+        plt.scatter(df_train["valence"], df_train["arousal"], s=12, alpha=0.5, label="train")
+    if not df_test.empty:
+        plt.scatter(df_test["valence"], df_test["arousal"], s=12, alpha=0.5, label="test")
+    plt.xlabel("Valence")
+    plt.ylabel("Arousal")
+    plt.title("Joint VA Distribution")
+    plt.legend()
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(out_dir / "va_joint_distribution.png", dpi=150)
+    plt.close()
+
+    # Density contour (publication-style)
+    try:
+        import seaborn as sns
+        all_df = pd.concat([df_train, df_test], ignore_index=True)
+        if not all_df.empty:
+            plt.figure(figsize=(6, 5))
+            sns.kdeplot(
+                data=all_df,
+                x="valence",
+                y="arousal",
+                fill=True,
+                levels=10,
+                thresh=0.05,
+                cmap="mako"
+            )
+            plt.xlabel("Valence")
+            plt.ylabel("Arousal")
+            plt.title("Joint VA Density (Contour)")
+            plt.grid(alpha=0.3)
+            plt.tight_layout()
+            plt.savefig(out_dir / "va_joint_density_contour.png", dpi=150)
+            plt.close()
+    except Exception as e:
+        print(f"[WARN] Failed to generate VA density contour: {e}")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Extract VA features from texts using VA regressor")
     ap.add_argument("--dataset_dir", type=str, default="./Dataset",
@@ -259,22 +337,31 @@ def main():
             df_train[["valence", "arousal"]].values,
             df_test[["valence", "arousal"]].values
         ])
+        v_q33, v_q66 = np.quantile(all_vals[:, 0], [0.33, 0.66])
+        a_q33, a_q66 = np.quantile(all_vals[:, 1], [0.33, 0.66])
         summary = {
             "valence": {
                 "min": float(all_vals[:, 0].min()),
                 "max": float(all_vals[:, 0].max()),
                 "mean": float(all_vals[:, 0].mean()),
                 "std": float(all_vals[:, 0].std()),
+                "q33": float(v_q33),
+                "q66": float(v_q66),
             },
             "arousal": {
                 "min": float(all_vals[:, 1].min()),
                 "max": float(all_vals[:, 1].max()),
                 "mean": float(all_vals[:, 1].mean()),
                 "std": float(all_vals[:, 1].std()),
+                "q33": float(a_q33),
+                "q66": float(a_q66),
             },
         }
         with open(out_dir / "va_summary.json", "w", encoding="utf-8") as f:
             json.dump(summary, f, indent=2)
+
+    # Visualizations
+    plot_va_distributions(df_train, df_test, out_dir)
 
     print("=" * 60)
     print("Done! VA features saved to:", out_dir)

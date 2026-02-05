@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
+import pandas as pd
 import torch
 import torch.nn as nn
 
@@ -107,6 +108,57 @@ def pearsonr_np(x: np.ndarray, y: np.ndarray) -> float:
     if x_std == 0.0 or y_std == 0.0:
         return 0.0
     return float(np.corrcoef(x, y)[0, 1])
+
+
+def spearmanr_np(x: np.ndarray, y: np.ndarray) -> float:
+    if x.size < 2:
+        return 0.0
+    rx = pd.Series(x).rank(method="average").to_numpy()
+    ry = pd.Series(y).rank(method="average").to_numpy()
+    return pearsonr_np(rx, ry)
+
+
+def rmse_np(x: np.ndarray, y: np.ndarray) -> float:
+    return float(np.sqrt(np.mean((x - y) ** 2)))
+
+
+def ccc_np(x: np.ndarray, y: np.ndarray, eps: float = 1e-8) -> float:
+    mean_x = np.mean(x)
+    mean_y = np.mean(y)
+    var_x = np.var(x)
+    var_y = np.var(y)
+    cov = np.mean((x - mean_x) * (y - mean_y))
+    denom = var_x + var_y + (mean_x - mean_y) ** 2 + eps
+    return float((2 * cov) / denom)
+
+
+def ccc_loss(pred: torch.Tensor, target: torch.Tensor, eps: float = 1e-8) -> torch.Tensor:
+    # pred/target: [B, 2]
+    losses = []
+    for i in range(pred.size(1)):
+        p = pred[:, i]
+        t = target[:, i]
+        mean_p = p.mean()
+        mean_t = t.mean()
+        var_p = p.var(unbiased=False)
+        var_t = t.var(unbiased=False)
+        cov = ((p - mean_p) * (t - mean_t)).mean()
+        ccc = (2 * cov) / (var_p + var_t + (mean_p - mean_t) ** 2 + eps)
+        losses.append(1 - ccc)
+    return sum(losses) / len(losses)
+
+
+def denormalize_array(arr: np.ndarray, label_scale: Optional[Dict]) -> np.ndarray:
+    if not label_scale:
+        return arr
+    out = arr.copy()
+    vmin = label_scale["valence"]["min"]
+    vmax = label_scale["valence"]["max"]
+    amin = label_scale["arousal"]["min"]
+    amax = label_scale["arousal"]["max"]
+    out[:, 0] = out[:, 0] * (vmax - vmin) + vmin
+    out[:, 1] = out[:, 1] * (amax - amin) + amin
+    return out
 
 
 # -------------------------
@@ -249,7 +301,8 @@ def prepare_datasets(
 # Train / Eval
 # -------------------------
 
-def train_one_epoch(model, loader, optimizer, scheduler, criterion, device) -> float:
+def train_one_epoch(model, loader, optimizer, scheduler, criterion, device,
+                    loss_type: str = "mse", ccc_weight: float = 0.5) -> float:
     model.train()
     total_loss = 0.0
     total = 0
@@ -261,7 +314,12 @@ def train_one_epoch(model, loader, optimizer, scheduler, criterion, device) -> f
         optimizer.zero_grad(set_to_none=True)
         outputs = model(input_ids=input_ids, attention_mask=attention_mask)
         logits = outputs.logits
-        loss = criterion(logits, labels)
+        if loss_type == "ccc":
+            loss = ccc_loss(logits, labels)
+        elif loss_type == "ccc_mse":
+            loss = (1.0 - ccc_weight) * criterion(logits, labels) + ccc_weight * ccc_loss(logits, labels)
+        else:
+            loss = criterion(logits, labels)
         loss.backward()
         optimizer.step()
         scheduler.step()
@@ -272,7 +330,7 @@ def train_one_epoch(model, loader, optimizer, scheduler, criterion, device) -> f
 
 
 @torch.no_grad()
-def evaluate(model, loader, device) -> Dict[str, float]:
+def evaluate(model, loader, device, return_arrays: bool = False) -> Dict[str, float]:
     model.eval()
     preds = []
     labels = []
@@ -293,17 +351,95 @@ def evaluate(model, loader, device) -> Dict[str, float]:
     mse_total = float(np.mean(diff ** 2))
     mse_v = float(np.mean(diff[:, 0] ** 2))
     mse_a = float(np.mean(diff[:, 1] ** 2))
+    rmse_total = rmse_np(preds, labels)
+    rmse_v = rmse_np(preds[:, 0], labels[:, 0])
+    rmse_a = rmse_np(preds[:, 1], labels[:, 1])
 
     pearson_v = pearsonr_np(preds[:, 0], labels[:, 0])
     pearson_a = pearsonr_np(preds[:, 1], labels[:, 1])
+    spearman_v = spearmanr_np(preds[:, 0], labels[:, 0])
+    spearman_a = spearmanr_np(preds[:, 1], labels[:, 1])
+    ccc_v = ccc_np(preds[:, 0], labels[:, 0])
+    ccc_a = ccc_np(preds[:, 1], labels[:, 1])
 
-    return {
+    metrics = {
         "mse_total": mse_total,
         "mse_valence": mse_v,
         "mse_arousal": mse_a,
+        "rmse_total": rmse_total,
+        "rmse_valence": rmse_v,
+        "rmse_arousal": rmse_a,
         "pearson_valence": pearson_v,
         "pearson_arousal": pearson_a,
+        "spearman_valence": spearman_v,
+        "spearman_arousal": spearman_a,
+        "ccc_valence": ccc_v,
+        "ccc_arousal": ccc_a,
+        "pred_mean_valence": float(np.mean(preds[:, 0])),
+        "pred_std_valence": float(np.std(preds[:, 0])),
+        "pred_mean_arousal": float(np.mean(preds[:, 1])),
+        "pred_std_arousal": float(np.std(preds[:, 1])),
+        "true_mean_valence": float(np.mean(labels[:, 0])),
+        "true_std_valence": float(np.std(labels[:, 0])),
+        "true_mean_arousal": float(np.mean(labels[:, 1])),
+        "true_std_arousal": float(np.std(labels[:, 1])),
     }
+
+    if return_arrays:
+        metrics["__preds__"] = preds
+        metrics["__labels__"] = labels
+    return metrics
+
+
+def plot_pred_vs_true(y_true: np.ndarray, y_pred: np.ndarray, save_path: Path, title: str) -> None:
+    import matplotlib.pyplot as plt
+
+    plt.figure(figsize=(5, 5))
+    plt.scatter(y_true, y_pred, alpha=0.4)
+    min_v = float(min(y_true.min(), y_pred.min()))
+    max_v = float(max(y_true.max(), y_pred.max()))
+    plt.plot([min_v, max_v], [min_v, max_v], "r--", linewidth=1)
+    plt.xlabel("True")
+    plt.ylabel("Pred")
+    plt.title(title)
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150)
+    plt.close()
+
+
+def plot_training_curves(history: List[Dict], save_path: Path) -> None:
+    import matplotlib.pyplot as plt
+
+    epochs = [h["epoch"] for h in history]
+    train_loss = [h.get("train_loss", None) for h in history]
+    val_mse = [h.get("mse_total", None) for h in history]
+    ccc_v = [h.get("ccc_valence", None) for h in history]
+    ccc_a = [h.get("ccc_arousal", None) for h in history]
+    ccc_mean = [
+        (cv + ca) / 2.0 if cv is not None and ca is not None else None
+        for cv, ca in zip(ccc_v, ccc_a)
+    ]
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+    axes[0].plot(epochs, train_loss, label="Train Loss")
+    axes[0].plot(epochs, val_mse, label="Val MSE")
+    axes[0].set_xlabel("Epoch")
+    axes[0].set_ylabel("Loss")
+    axes[0].set_title("VA Training Curves")
+    axes[0].legend()
+    axes[0].grid(alpha=0.3)
+
+    axes[1].plot(epochs, ccc_mean, label="Val CCC (mean)")
+    axes[1].set_xlabel("Epoch")
+    axes[1].set_ylabel("CCC")
+    axes[1].set_title("VA CCC")
+    axes[1].legend()
+    axes[1].grid(alpha=0.3)
+
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150)
+    plt.close()
 
 
 # -------------------------
@@ -334,6 +470,11 @@ def main():
                     help="Optional limit on eval samples for quick tests")
     ap.add_argument("--save_pt", action="store_true", default=False,
                     help="Also save a .pt state_dict (va_regressor.pt)")
+    ap.add_argument("--loss_type", type=str, default="ccc_mse",
+                    choices=["mse", "ccc", "ccc_mse"],
+                    help="Loss type for VA regression (default: ccc_mse)")
+    ap.add_argument("--ccc_weight", type=float, default=0.5,
+                    help="Weight for CCC in ccc_mse loss (default: 0.5)")
     args = ap.parse_args()
 
     print_gpu_info()
@@ -401,7 +542,10 @@ def main():
     print("=" * 60)
 
     for epoch in range(1, args.epochs + 1):
-        train_loss = train_one_epoch(model, train_loader, optimizer, scheduler, criterion, device)
+        train_loss = train_one_epoch(
+            model, train_loader, optimizer, scheduler, criterion, device,
+            loss_type=args.loss_type, ccc_weight=args.ccc_weight
+        )
         val_metrics = evaluate(model, val_loader, device)
 
         record = {
@@ -415,8 +559,8 @@ def main():
             f"Epoch {epoch:02d}/{args.epochs} | "
             f"train_loss={train_loss:.4f} | "
             f"val_mse={val_metrics['mse_total']:.4f} | "
-            f"val_pearson_v={val_metrics['pearson_valence']:.4f} | "
-            f"val_pearson_a={val_metrics['pearson_arousal']:.4f}"
+            f"val_ccc_v={val_metrics['ccc_valence']:.4f} | "
+            f"val_ccc_a={val_metrics['ccc_arousal']:.4f}"
         )
 
         if val_metrics["mse_total"] < best_mse:
@@ -439,6 +583,12 @@ def main():
     with open(output_dir / "training_history.json", "w", encoding="utf-8") as f:
         json.dump(history, f, indent=2)
 
+    # Training curves visualization
+    try:
+        plot_training_curves(history, output_dir / "va_training_curves.png")
+    except Exception as e:
+        print(f"[WARN] Failed to plot training curves: {e}")
+
     if label_scale is not None:
         with open(output_dir / "label_scale.json", "w", encoding="utf-8") as f:
             json.dump(label_scale, f, indent=2)
@@ -447,6 +597,29 @@ def main():
         # Save best model weights as .pt
         best_model = AutoModelForSequenceClassification.from_pretrained(output_dir)
         torch.save(best_model.state_dict(), output_dir / "va_regressor.pt")
+
+    # Generate pred vs true scatter plots using best model
+    try:
+        best_model = AutoModelForSequenceClassification.from_pretrained(output_dir).to(device).eval()
+        eval_metrics = evaluate(best_model, val_loader, device, return_arrays=True)
+        preds = eval_metrics.pop("__preds__", None)
+        labels = eval_metrics.pop("__labels__", None)
+        if preds is not None and labels is not None:
+            preds_dn = denormalize_array(preds, label_scale)
+            labels_dn = denormalize_array(labels, label_scale)
+            plot_pred_vs_true(
+                labels_dn[:, 0], preds_dn[:, 0],
+                output_dir / "va_pred_vs_true_valence.png",
+                "Valence: Pred vs True"
+            )
+            plot_pred_vs_true(
+                labels_dn[:, 1], preds_dn[:, 1],
+                output_dir / "va_pred_vs_true_arousal.png",
+                "Arousal: Pred vs True"
+            )
+            print("  → Saved VA scatter plots (pred vs true)")
+    except Exception as e:
+        print(f"[WARN] Failed to generate scatter plots: {e}")
 
     print("=" * 60)
     print("Training complete!")

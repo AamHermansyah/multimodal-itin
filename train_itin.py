@@ -49,7 +49,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader, random_split
 from torchvision import transforms
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 from transformers import BertTokenizer, BertModel
 import torchvision
 
@@ -70,6 +70,7 @@ from sklearn.metrics import (
 from sklearn.preprocessing import label_binarize
 import matplotlib.pyplot as plt
 import seaborn as sns
+import math
 
 from itin_model import ITINConfig, ITINEmotionClassifier
 
@@ -609,6 +610,137 @@ def plot_per_class_metrics(y_true, y_pred, class_names: List[str], save_path: Pa
     print(f"  → Per-class metrics saved to: {save_path}")
 
 
+def plot_calibration_bars(probs: np.ndarray, labels: np.ndarray, save_path: Path, n_bins: int = 10):
+    """Bar plot of accuracy per confidence bin with confidence overlay."""
+    conf = probs.max(axis=1)
+    preds = probs.argmax(axis=1)
+    acc = (preds == labels).astype(float)
+    bins = np.linspace(0.0, 1.0, n_bins + 1)
+    bin_centers = (bins[:-1] + bins[1:]) / 2
+    bin_acc = []
+    bin_conf = []
+    for i in range(n_bins):
+        mask = (conf >= bins[i]) & (conf < bins[i + 1])
+        if mask.any():
+            bin_acc.append(acc[mask].mean())
+            bin_conf.append(conf[mask].mean())
+        else:
+            bin_acc.append(0.0)
+            bin_conf.append(bin_centers[i])
+
+    plt.figure(figsize=(6, 5))
+    bar_width = 0.9 / n_bins
+    plt.bar(bin_centers, bin_acc, width=bar_width, alpha=0.7, label="Accuracy")
+    plt.plot(bin_centers, bin_conf, marker="o", label="Confidence")
+    plt.ylim(0, 1.05)
+    plt.xlabel("Confidence Bin")
+    plt.ylabel("Accuracy / Confidence")
+    plt.title("Calibration Bar Plot")
+    plt.grid(alpha=0.3)
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close()
+    print(f"  → Calibration bar plot saved to: {save_path}")
+
+
+def save_error_gallery(val_ds, preds, labels, class_names: List[str], out_dir: Path,
+                       max_samples: int = 16, cols: int = 4):
+    """Save a gallery of misclassified samples from validation set."""
+    if preds.size == 0:
+        print("  [WARN] No predictions available for error gallery.")
+        return
+
+    wrong_positions = [i for i, (p, y) in enumerate(zip(preds, labels)) if p != y]
+    if not wrong_positions:
+        print("  [INFO] No misclassified samples found.")
+        return
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    font = ImageFont.load_default()
+    saved_paths = []
+
+    for pos in wrong_positions[:max_samples]:
+        ds_idx = pos
+        if hasattr(val_ds, "indices"):
+            ds_idx = val_ds.indices[pos]
+        img_path = val_ds.dataset.samples[ds_idx][0]
+
+        img = Image.open(img_path).convert("RGB")
+        draw = ImageDraw.Draw(img)
+        true_label = class_names[int(labels[pos])]
+        pred_label = class_names[int(preds[pos])]
+        text = f"True: {true_label} | Pred: {pred_label}"
+        # background box
+        bbox = draw.textbbox((0, 0), text, font=font)
+        pad = 4
+        draw.rectangle([0, 0, bbox[2] + pad * 2, bbox[3] + pad * 2], fill=(255, 255, 255))
+        draw.text((pad, pad), text, fill=(0, 0, 0), font=font)
+
+        out_path = out_dir / f"err_{pos}_{img_path.stem}.png"
+        img.save(out_path)
+        saved_paths.append(out_path)
+
+    # Create grid
+    if saved_paths:
+        images = [Image.open(p).convert("RGB") for p in saved_paths]
+        w, h = images[0].size
+        rows = math.ceil(len(images) / cols)
+        grid = Image.new("RGB", (cols * w, rows * h), (255, 255, 255))
+        for idx, im in enumerate(images):
+            r = idx // cols
+            c = idx % cols
+            grid.paste(im, (c * w, r * h))
+        grid_path = out_dir / "error_gallery_grid.png"
+        grid.save(grid_path)
+        print(f"  → Error gallery saved to: {out_dir}")
+
+
+def compute_ece(probs: np.ndarray, labels: np.ndarray, n_bins: int = 10) -> float:
+    """Expected Calibration Error (top-label)."""
+    conf = probs.max(axis=1)
+    preds = probs.argmax(axis=1)
+    acc = (preds == labels).astype(float)
+    bins = np.linspace(0.0, 1.0, n_bins + 1)
+    ece = 0.0
+    for i in range(n_bins):
+        mask = (conf >= bins[i]) & (conf < bins[i + 1])
+        if mask.any():
+            ece += np.abs(acc[mask].mean() - conf[mask].mean()) * mask.mean()
+    return float(ece)
+
+
+def plot_calibration_curve(probs: np.ndarray, labels: np.ndarray, save_path: Path, n_bins: int = 10):
+    """Reliability diagram for top-label calibration."""
+    conf = probs.max(axis=1)
+    preds = probs.argmax(axis=1)
+    acc = (preds == labels).astype(float)
+    bins = np.linspace(0.0, 1.0, n_bins + 1)
+    bin_centers = (bins[:-1] + bins[1:]) / 2
+    bin_acc = []
+    bin_conf = []
+    for i in range(n_bins):
+        mask = (conf >= bins[i]) & (conf < bins[i + 1])
+        if mask.any():
+            bin_acc.append(acc[mask].mean())
+            bin_conf.append(conf[mask].mean())
+        else:
+            bin_acc.append(0.0)
+            bin_conf.append(bin_centers[i])
+
+    plt.figure(figsize=(6, 5))
+    plt.plot([0, 1], [0, 1], "k--", linewidth=1)
+    plt.plot(bin_conf, bin_acc, marker="o")
+    plt.xlabel("Confidence", fontsize=12)
+    plt.ylabel("Accuracy", fontsize=12)
+    plt.title("Calibration Curve", fontsize=14, fontweight="bold")
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150, bbox_inches="tight")
+    plt.close()
+    print(f"  → Calibration curve saved to: {save_path}")
+
+
 def plot_va_scatter(va_values: np.ndarray, y_true, class_names: List[str], save_path: Path):
     """Plot valence-arousal scatter colored by class."""
     if va_values is None or va_values.size == 0:
@@ -719,10 +851,10 @@ def main():
                     help='Number of training epochs (default: 10)')
     ap.add_argument("--batch_size", type=int, default=16,
                     help='Batch size for training (default: 16)')
-    ap.add_argument("--lr", type=float, default=2e-4,
-                    help='Learning rate (default: 2e-4)')
-    ap.add_argument("--weight_decay", type=float, default=1e-4,
-                    help='Weight decay for AdamW (default: 1e-4)')
+    ap.add_argument("--lr", type=float, default=1e-3,
+                    help='Learning rate (default: 1e-3)')
+    ap.add_argument("--weight_decay", type=float, default=1e-5,
+                    help='Weight decay for AdamW (default: 1e-5)')
     ap.add_argument("--max_len", type=int, default=100,
                     help='Maximum text sequence length (default: 100)')
     ap.add_argument("--k_regions", type=int, default=36,
@@ -753,6 +885,10 @@ def main():
                     help='Use automatic mixed precision (default: True)')
     ap.add_argument("--no_amp", dest="amp", action="store_false",
                     help='Disable automatic mixed precision')
+    ap.add_argument("--error_gallery_max", type=int, default=16,
+                    help="Max error samples to save in gallery (default: 16)")
+    ap.add_argument("--error_gallery_cols", type=int, default=4,
+                    help="Number of columns in error gallery grid (default: 4)")
     args = ap.parse_args()
 
     # Print GPU information
@@ -834,6 +970,8 @@ def main():
         lr=args.lr,
         weight_decay=args.weight_decay
     )
+    # LR schedule: decay by 10x every 10 epochs
+    scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=10, gamma=0.1)
     scaler = torch.cuda.amp.GradScaler(enabled=args.amp)
 
     ckpt_dir = dataset_root / "Checkpoints"
@@ -868,13 +1006,17 @@ def main():
         history['train_loss'].append(train_loss)
         history['val_acc'].append(val_acc)
 
+        # Step LR schedule (decay every 10 epochs)
+        scheduler.step()
+        current_lr = scheduler.get_last_lr()[0]
+
         # Print GPU memory usage
         if device.type == "cuda":
             allocated = torch.cuda.memory_allocated() / 1024**3
             reserved = torch.cuda.memory_reserved() / 1024**3
-            print(f"Epoch {epoch:02d}/{args.epochs} | train_loss={train_loss:.4f} | val_acc={val_acc:.4f} | GPU: {allocated:.2f}GB/{reserved:.2f}GB")
+            print(f"Epoch {epoch:02d}/{args.epochs} | train_loss={train_loss:.4f} | val_acc={val_acc:.4f} | lr={current_lr:.6f} | GPU: {allocated:.2f}GB/{reserved:.2f}GB")
         else:
-            print(f"Epoch {epoch:02d}/{args.epochs} | train_loss={train_loss:.4f} | val_acc={val_acc:.4f}")
+            print(f"Epoch {epoch:02d}/{args.epochs} | train_loss={train_loss:.4f} | val_acc={val_acc:.4f} | lr={current_lr:.6f}")
 
         if val_acc > best_val:
             best_val = val_acc
@@ -934,10 +1076,28 @@ def main():
     print("\n6. Generating per-class metrics chart...")
     plot_per_class_metrics(all_labels, all_preds, class_names, results_dir / "per_class_metrics.png")
 
+    # 6.5 Calibration curve + ECE
+    print("\n6.5 Generating calibration curve...")
+    ece = compute_ece(all_probs, all_labels, n_bins=10)
+    plot_calibration_curve(all_probs, all_labels, results_dir / "calibration_curve.png", n_bins=10)
+    plot_calibration_bars(all_probs, all_labels, results_dir / "calibration_bars.png", n_bins=10)
+
     # 7. VA scatter plot (if VA enabled)
     if args.use_va:
         print("\n7. Generating VA distribution plot...")
         plot_va_scatter(all_va, all_labels, class_names, results_dir / "va_scatter.png")
+
+    # 8. Error-case gallery
+    print("\n8. Generating error-case gallery...")
+    save_error_gallery(
+        val_ds,
+        all_preds,
+        all_labels,
+        class_names,
+        results_dir / "error_gallery",
+        max_samples=args.error_gallery_max,
+        cols=args.error_gallery_cols
+    )
 
     # Print summary to console
     print("\n" + "=" * 60)
@@ -946,6 +1106,7 @@ def main():
     print(f"\n  Accuracy:       {final_acc:.4f}")
     print(f"  F1 (Macro):     {f1_macro:.4f}")
     print(f"  F1 (Weighted):  {f1_weighted:.4f}")
+    print(f"  ECE:            {ece:.4f}")
     print(f"\n  Classes: {class_names}")
     print("\n" + "-" * 60)
     print("Classification Report:")
@@ -959,8 +1120,11 @@ def main():
     print("  - roc_curve.png")
     print("  - pr_curve.png")
     print("  - per_class_metrics.png")
+    print("  - calibration_curve.png")
+    print("  - calibration_bars.png")
     if args.use_va:
         print("  - va_scatter.png")
+    print("  - error_gallery/error_gallery_grid.png")
     print("=" * 60)
 
 

@@ -3,18 +3,18 @@
     "file": "1.jpg",
     "text": "Mother was lying crying on a chair",
     "prediction": "Sadness",
-    "confidence": 0.9997532963752747,
+    "confidence": 0.9998334646224976,
     "probabilities": {
-      "Happiness": 0.00024671319988556206,
-      "Sadness": 0.9997532963752747
+      "Happiness": 0.000166482845088467,
+      "Sadness": 0.9998334646224976
     },
     "va": {
-      "valence": 1.9898324012756348,
-      "arousal": 3.2824175357818604
+      "valence": 1.8636291027069092,
+      "arousal": 3.2751967906951904
     },
     "va_z": {
-      "z_valence": -1.1395986406270313,
-      "z_arousal": -0.16919718065142372
+      "z_valence": -1.2102236688827595,
+      "z_arousal": -0.14844800522848134
     },
     "va_emotion_8": "Sad"
   },
@@ -22,18 +22,18 @@
     "file": "10.jpg",
     "text": "I like playing in the rain, but why don’t adults l...",
     "prediction": "Happiness",
-    "confidence": 0.9985904097557068,
+    "confidence": 0.9652448296546936,
     "probabilities": {
-      "Happiness": 0.9985904097557068,
-      "Sadness": 0.0014096248196437955
+      "Happiness": 0.9652448296546936,
+      "Sadness": 0.03475519269704819
     },
     "va": {
-      "valence": 3.2678310871124268,
-      "arousal": 3.0522689819335938
+      "valence": 2.9364664554595947,
+      "arousal": 3.0273075103759766
     },
     "va_z": {
-      "z_valence": 0.23446691956337648,
-      "z_arousal": -1.0857777312127128
+      "z_valence": -0.0459573826714796,
+      "z_arousal": -1.0056667427122905
     },
     "va_emotion_8": "Calm"
   },
@@ -41,37 +41,37 @@
     "file": "11.jpg",
     "text": "Two women are blushing because of one man",
     "prediction": "Sadness",
-    "confidence": 0.916598916053772,
+    "confidence": 0.9947726130485535,
     "probabilities": {
-      "Happiness": 0.08340104669332504,
-      "Sadness": 0.916598916053772
+      "Happiness": 0.005227390676736832,
+      "Sadness": 0.9947726130485535
     },
     "va": {
-      "valence": 2.8323307037353516,
-      "arousal": 3.340087652206421
+      "valence": 3.563415765762329,
+      "arousal": 3.6995315551757812
     },
     "va_z": {
-      "z_valence": -0.23376992987934528,
-      "z_arousal": 0.06047754977597959
+      "z_valence": 0.6344215613278308,
+      "z_arousal": 1.318931748386252
     },
-    "va_emotion_8": "Happy"
+    "va_emotion_8": "Excited"
   },
   {
     "file": "2.jpg",
     "text": "I'm crying happily on my birthday",
     "prediction": "Happiness",
-    "confidence": 0.9999746084213257,
+    "confidence": 0.9985252022743225,
     "probabilities": {
-      "Happiness": 0.9999746084213257,
-      "Sadness": 2.5381110390299e-05
+      "Happiness": 0.9985252022743225,
+      "Sadness": 0.001474810647778213
     },
     "va": {
-      "valence": 3.58182430267334,
-      "arousal": 3.800734758377075
+      "valence": 4.0740251541137695,
+      "arousal": 3.979097843170166
     },
     "va_z": {
-      "z_valence": 0.5720629346588035,
-      "z_arousal": 1.895032541013188
+      "z_valence": 1.1885459071620008,
+      "z_arousal": 2.2856918282452043
     },
     "va_emotion_8": "Excited"
   },
@@ -79,37 +79,37 @@
     "file": "3.jpg",
     "text": "I am playing in the park while carrying a cat",
     "prediction": "Happiness",
-    "confidence": 0.9999943971633911,
+    "confidence": 0.997008740901947,
     "probabilities": {
-      "Happiness": 0.9999943971633911,
-      "Sadness": 5.63706407774589e-06
+      "Happiness": 0.997008740901947,
+      "Sadness": 0.002991262823343277
     },
     "va": {
-      "valence": 3.3954567909240723,
-      "arousal": 3.3027288913726807
+      "valence": 3.3272345066070557,
+      "arousal": 2.9800219535827637
     },
     "va_z": {
-      "z_valence": 0.37168621888356296,
-      "z_arousal": -0.08830597721438585
+      "z_valence": 0.3781125534769427,
+      "z_arousal": -1.1691835565224724
     },
-    "va_emotion_8": "Happy"
+    "va_emotion_8": "Calm"
   },
   {
     "file": "4.jpg",
     "text": "My two friends and I are outside",
     "prediction": "Happiness",
-    "confidence": 0.8204746246337891,
+    "confidence": 0.5241990089416504,
     "probabilities": {
-      "Happiness": 0.8204746246337891,
-      "Sadness": 0.17952536046504974
+      "Happiness": 0.5241990089416504,
+      "Sadness": 0.4758009612560272
     },
     "va": {
-      "valence": 3.1728603839874268,
-      "arousal": 3.189659357070923
+      "valence": 3.276019811630249,
+      "arousal": 3.095818042755127
     },
     "va_z": {
-      "z_valence": 0.13235729000167976,
-      "z_arousal": -0.53861224361978
+      "z_valence": 0.3225332594049216,
+      "z_arousal": -0.768752455838842
     },
     "va_emotion_8": "Calm"
   },
@@ -117,75 +117,75 @@
     "file": "5.jpg",
     "text": "My friends and I are holding hands while the weath...",
     "prediction": "Happiness",
-    "confidence": 0.9999988079071045,
+    "confidence": 0.9994714856147766,
     "probabilities": {
-      "Happiness": 0.9999988079071045,
-      "Sadness": 1.1710060334735317e-06
+      "Happiness": 0.9994714856147766,
+      "Sadness": 0.000528487958945334
     },
     "va": {
-      "valence": 3.9069201946258545,
-      "arousal": 3.389021158218384
+      "valence": 3.7522335052490234,
+      "arousal": 3.474080801010132
     },
     "va_z": {
-      "z_valence": 0.921596211838072,
-      "z_arousal": 0.25535820025753336
+      "z_valence": 0.8393306538001727,
+      "z_arousal": 0.5393070280200319
     },
-    "va_emotion_8": "Happy"
+    "va_emotion_8": "Excited"
   },
   {
     "file": "6.jpg",
     "text": "My friend is jealous because I have a beautiful bl...",
     "prediction": "Sadness",
-    "confidence": 0.9999532699584961,
+    "confidence": 0.9986833930015564,
     "probabilities": {
-      "Happiness": 4.6682362153660506e-05,
-      "Sadness": 0.9999532699584961
+      "Happiness": 0.0013166117714717984,
+      "Sadness": 0.9986833930015564
     },
     "va": {
-      "valence": 2.311281204223633,
-      "arousal": 3.670888900756836
+      "valence": 2.676161050796509,
+      "arousal": 3.5196316242218018
     },
     "va_z": {
-      "z_valence": -0.7939866033141201,
-      "z_arousal": 1.377913551231806
+      "z_valence": -0.3284464347073841,
+      "z_arousal": 0.6968250098971585
     },
-    "va_emotion_8": "Tense"
+    "va_emotion_8": "Angry"
   },
   {
     "file": "7.jpg",
-    "text": "I am dancing in the living room with my friends",
-    "prediction": "Happiness",
-    "confidence": 0.9999277591705322,
+    "text": "I shout loudly while chasing my female friend so t...",
+    "prediction": "Sadness",
+    "confidence": 0.9989350438117981,
     "probabilities": {
-      "Happiness": 0.9999277591705322,
-      "Sadness": 7.218230166472495e-05
+      "Happiness": 0.0010649149771779776,
+      "Sadness": 0.9989350438117981
     },
     "va": {
-      "valence": 3.726231336593628,
-      "arousal": 3.633547067642212
+      "valence": 2.5537238121032715,
+      "arousal": 3.9274885654449463
     },
     "va_z": {
-      "z_valence": 0.7273250129051468,
-      "z_arousal": 1.2291974399077474
+      "z_valence": -0.46131797280361636,
+      "z_arousal": 2.1072232803632853
     },
-    "va_emotion_8": "Excited"
+    "va_emotion_8": "Angry"
   },
   {
     "file": "8.jpg",
     "text": "I am crying sadly because I have no friends to pla...",
     "prediction": "Sadness",
-    "confidence": 0.9999964237213135,
+    "confidence": 0.9999985694885254,
     "probabilities": {
-      "Happiness": 3.5511350233718986e-06,
-      "Sadness": 0.9999964237213135
+      "Happiness": 1.4510799246636452e-06,
+      "Sadness": 0.9999985694885254
     },
     "va": {
-      "valence": 1.6394504308700562,
-      "arousal": 3.418140411376953
+      "valence": 1.5216602087020874,
+      "arousal": 3.1982035636901855
     },
     "va_z": {
-      "z_valence": -1.5163187451009448,
-      "z_arousal": 0.37132738905205187
+      "z_valence": -1.5813357048323076,
+      "z_arousal": -0.4146960525948077
     },
     "va_emotion_8": "Sad"
   },
@@ -193,19 +193,19 @@
     "file": "9.jpg",
     "text": "I am touched because my friend accompanies me so t...",
     "prediction": "Happiness",
-    "confidence": 0.9967711567878723,
+    "confidence": 0.9851559400558472,
     "probabilities": {
-      "Happiness": 0.9967711567878723,
-      "Sadness": 0.0032287808135151863
+      "Happiness": 0.9851559400558472,
+      "Sadness": 0.014844035729765892
     },
     "va": {
-      "valence": 3.6171298027038574,
-      "arousal": 3.186596632003784
+      "valence": 3.6196136474609375,
+      "arousal": 3.561188220977783
     },
     "va_z": {
-      "z_valence": 0.6100223412019108,
-      "z_arousal": -0.5508097316392206
+      "z_valence": 0.6954087173494786,
+      "z_arousal": 0.8405306730037412
     },
-    "va_emotion_8": "Relaxed"
+    "va_emotion_8": "Excited"
   }
 ]

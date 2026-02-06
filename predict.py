@@ -4,14 +4,14 @@ Prediction script for ITIN emotion classifier.
 
 Features:
 - Predict single or multiple samples
-- Auto-generate .npz features from images if not present
+- Auto-generate .npz region features (ink-bbox) if not present
 - Supports batch prediction
 
 Folder structure for prediction inputs:
     Dataset/Predict/
     ├── Images/      <- Put your images here (1.png, 2.jpg, etc.)
     ├── Texts/       <- Put your text files here (1.txt, 2.txt, etc.) 
-    └── Bottom/      <- .npz files auto-generated here (1.npz, 2.npz, etc.)
+    └── Bottom/      <- .npz region features auto-generated here (1.npz, 2.npz, etc.)
 
 Usage:
     # Predict all samples in Dataset/Predict/
@@ -41,6 +41,16 @@ import torchvision
 from torchvision import transforms
 from PIL import Image, ImageDraw, ImageFont
 from transformers import BertTokenizer, BertModel, AutoTokenizer, AutoModelForSequenceClassification
+
+import cv2
+
+try:
+    from extract_regions import detect_bboxes_ink
+except Exception as e:
+    raise ImportError(
+        "Failed to import detect_bboxes_ink from extract_regions.py. "
+        "Make sure OpenCV (cv2) is installed and run this script from the project root."
+    ) from e
 
 from itin_model import ITINConfig, ITINEmotionClassifier
 
@@ -74,29 +84,103 @@ def setup_predict_folders(base_dir: Path):
     return predict_dir
 
 
-def extract_single_image_global_features(img_path: Path, model, tf_img, device, k: int = 1):
-    """
-    Extract global features from a single image using a ResNet backbone.
-    Returns: features [K, D], boxes [K, 4] (zeros), scores [K] (ones), h, w
-    """
-    img = Image.open(img_path).convert("RGB")
-    w, h = img.size
-    x = tf_img(img).unsqueeze(0).to(device)
+def clamp_xyxy(box, w, h):
+    x1, y1, x2, y2 = [int(v) for v in box]
+    x1 = max(0, min(x1, w - 1))
+    y1 = max(0, min(y1, h - 1))
+    x2 = max(x1 + 1, min(x2, w))
+    y2 = max(y1 + 1, min(y2, h))
+    return [x1, y1, x2, y2]
 
+
+@torch.no_grad()
+def extract_single_image_region_features(
+    img_path: Path,
+    model,
+    tf_img,
+    device,
+    k: int,
+    det_cfg: dict,
+):
+    """
+    Extract region features using ink-based bounding boxes.
+    Returns: features [K, D], boxes [K, 4], scores [K], h, w
+    """
+    img_bgr = cv2.imread(str(img_path))
+    if img_bgr is None:
+        raise FileNotFoundError(f"Failed to read image: {img_path}")
+
+    h, w = img_bgr.shape[:2]
+
+    boxes, scores, _ = detect_bboxes_ink(
+        img_bgr,
+        invert=det_cfg["invert"],
+        binarize=det_cfg["binarize"],
+        dilate=det_cfg["dilate"],
+        close_iter=det_cfg["close_iter"],
+        open_iter=det_cfg["open_iter"],
+        min_area=det_cfg["min_area"],
+        max_boxes=max(1, int(k)),
+        merge_iou=det_cfg["merge_iou"],
+    )
+
+    if len(boxes) == 0:
+        boxes = [[0, 0, w, h]]
+        scores = [1.0]
+
+    if len(scores) > 0:
+        order = np.argsort(-np.array(scores))
+        boxes = [boxes[i] for i in order]
+        scores = [scores[i] for i in order]
+
+    if k is not None and len(boxes) > k:
+        boxes = boxes[:k]
+        scores = scores[:k]
+
+    img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+    img_pil = Image.fromarray(img_rgb)
+
+    crops = []
+    valid_boxes = []
+    valid_scores = []
+    for b, s in zip(boxes, scores):
+        b = clamp_xyxy(b, w, h)
+        if b[2] <= b[0] or b[3] <= b[1]:
+            continue
+        crop = img_pil.crop((b[0], b[1], b[2], b[3]))
+        crops.append(tf_img(crop))
+        valid_boxes.append(b)
+        valid_scores.append(float(s))
+
+    if len(crops) == 0:
+        valid_boxes = [[0, 0, w, h]]
+        valid_scores = [1.0]
+        crops = [tf_img(img_pil)]
+
+    batch = torch.stack(crops).to(device)
     model.eval()
-    with torch.no_grad():
-        feat = model(x).flatten(1)  # [1, D]
-        feat = feat.detach().cpu().numpy().astype(np.float16)
-        if k > 1:
-            feat = np.repeat(feat, k, axis=0)
-        boxes = np.zeros((k, 4), dtype=np.float32)
-        scores = np.ones((k,), dtype=np.float32)
-        return feat, boxes, scores, h, w
+    feat = model(batch).flatten(1).detach().cpu().numpy().astype(np.float16)
+
+    num = len(valid_boxes)
+    if k is not None:
+        if num < k:
+            pad = np.zeros((k - num, feat.shape[1]), dtype=np.float16)
+            feat = np.concatenate([feat, pad], axis=0)
+            valid_boxes.extend([[0, 0, 0, 0]] * (k - num))
+            valid_scores.extend([0.0] * (k - num))
+        elif num > k:
+            feat = feat[:k]
+            valid_boxes = valid_boxes[:k]
+            valid_scores = valid_scores[:k]
+
+    boxes_arr = np.array(valid_boxes, dtype=np.float32)
+    scores_arr = np.array(valid_scores, dtype=np.float32)
+    return feat, boxes_arr, scores_arr, h, w
 
 
-def load_global_backbone(backbone_name: str, device):
-    """Load a ResNet backbone for global feature extraction."""
-    print(f"\n[INFO] Loading Global Backbone: {backbone_name}...")
+def load_region_backbone(backbone_name: str, device):
+    """Load a ResNet backbone for region feature extraction."""
+    print(f"\n[INFO] Loading Region Backbone: {backbone_name}...")
     if backbone_name == "resnet18":
         base = torchvision.models.resnet18(weights="DEFAULT")
         dim = 512
@@ -109,7 +193,7 @@ def load_global_backbone(backbone_name: str, device):
         transforms.ToTensor(),
         transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
     ])
-    print(f"[INFO] Global backbone loaded! Feature dim: {dim}")
+    print(f"[INFO] Region backbone loaded! Feature dim: {dim}")
     return model, tf_img, dim
 
 
@@ -117,14 +201,15 @@ def generate_npz_if_needed(
     img_path: Path,
     npz_dir: Path,
     device,
-    k: int = 1,
-    global_model=None,
-    global_tf=None,
+    k: int = 36,
+    region_model=None,
+    region_tf=None,
+    det_cfg: Optional[dict] = None,
     expected_dim: Optional[int] = None,
     expected_k: Optional[int] = None,
     overwrite: bool = False,
 ):
-    """Generate .npz features for an image if not already present."""
+    """Generate .npz region features for an image if not already present."""
     stem = img_path.stem
     npz_path = npz_dir / f"{stem}.npz"
     
@@ -150,8 +235,19 @@ def generate_npz_if_needed(
     
     print(f"  [→] Extracting features for: {img_path.name}...")
     
-    features, boxes, scores, h, w = extract_single_image_global_features(
-        img_path, global_model, global_tf, device, k=k
+    if det_cfg is None:
+        det_cfg = {
+            "invert": "auto",
+            "binarize": "otsu",
+            "dilate": 7,
+            "close_iter": 2,
+            "open_iter": 0,
+            "min_area": 300,
+            "merge_iou": 0.15,
+        }
+
+    features, boxes, scores, h, w = extract_single_image_region_features(
+        img_path, region_model, region_tf, device, k=k, det_cfg=det_cfg
     )
     
     np.savez_compressed(
@@ -407,11 +503,11 @@ def main():
                     help="Specific files to predict (e.g., '1.png' '2.jpg'). If not specified, predicts all.")
     ap.add_argument("--device", type=str, default="cuda",
                     help="Device to use (cuda/cpu)")
-    ap.add_argument("--k", type=int, default=1,
-                    help="Number of features to extract (global, default: 1)")
-    ap.add_argument("--global_backbone", type=str, default="resnet50",
-                    choices=["resnet18", "resnet50"],
-                    help="Backbone for global features (default: resnet50)")
+    ap.add_argument("--k", type=int, default=36,
+                    help="Number of regions to extract (default: 36)")
+    ap.add_argument("--backbone", "--region_backbone", "--global_backbone", dest="backbone", type=str,
+                    default="resnet50", choices=["resnet18", "resnet50"],
+                    help="Backbone for region features (default: resnet50)")
     ap.add_argument("--max_len", type=int, default=64,
                     help="Max text sequence length")
     ap.add_argument("--va_model_dir", type=str, default="./Dataset/Checkpoints/va_regressor",
@@ -428,6 +524,14 @@ def main():
                     help="Max number of samples to include in grid visualization")
     ap.add_argument("--overwrite_npz", action="store_true", default=False,
                     help="Force regenerate .npz features even if they exist")
+    # Detection params (ink-based)
+    ap.add_argument("--invert", type=str, default="auto", choices=["auto", "yes", "no"])
+    ap.add_argument("--binarize", type=str, default="otsu", choices=["otsu", "adaptive"])
+    ap.add_argument("--dilate", type=int, default=7)
+    ap.add_argument("--close_iter", type=int, default=2)
+    ap.add_argument("--open_iter", type=int, default=0)
+    ap.add_argument("--min_area", type=int, default=300)
+    ap.add_argument("--merge_iou", type=float, default=0.15)
     args = ap.parse_args()
     
     print_header()
@@ -489,22 +593,35 @@ def main():
     cfg_dict = checkpoint["cfg"]
     class_names = checkpoint["classes"]
 
-    if args.k != 1:
-        print(f"[WARN] Global features detected. Consider setting --k 1 (current: {args.k}).")
-
-    # Generate .npz features for all images (global mode only)
-    print("\n[STEP 1] Generating features (global)...")
-    global_model, global_tf, _ = load_global_backbone(args.global_backbone, device)
+    # Generate .npz features for all images (ink-bbox)
+    print("\n[STEP 1] Generating features (ink-bbox)...")
     expected_dim = int(cfg_dict.get("img_dim", 2048))
+    if expected_dim == 512 and args.backbone == "resnet50":
+        print("[INFO] Detected img_dim=512. Switching backbone to resnet18 for consistency.")
+        args.backbone = "resnet18"
+    elif expected_dim == 2048 and args.backbone == "resnet18":
+        print("[WARN] img_dim=2048 but backbone resnet18 outputs 512. Consider --backbone resnet50.")
+
+    det_cfg = {
+        "invert": args.invert,
+        "binarize": args.binarize,
+        "dilate": args.dilate,
+        "close_iter": args.close_iter,
+        "open_iter": args.open_iter,
+        "min_area": args.min_area,
+        "merge_iou": args.merge_iou,
+    }
+
+    region_model, region_tf, _ = load_region_backbone(args.backbone, device)
     expected_k = args.k
     for img_path in image_files:
         generate_npz_if_needed(
             img_path, npz_dir, device, k=args.k,
-            global_model=global_model, global_tf=global_tf,
+            region_model=region_model, region_tf=region_tf, det_cfg=det_cfg,
             expected_dim=expected_dim, expected_k=expected_k,
             overwrite=args.overwrite_npz
         )
-    del global_model
+    del region_model
     torch.cuda.empty_cache()
     
     # Load ITIN model

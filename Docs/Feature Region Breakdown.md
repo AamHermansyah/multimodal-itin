@@ -1,104 +1,72 @@
-# README — Alasan Beralih dari Region Features (R-CNN) ke Global Features
+# README — Region Features (Ink-BBox)
 
-Dokumen ini menjelaskan alasan tidak menggunakan fitur region/bounding box dan mengapa global features lebih cocok untuk dataset coretan anak (hasil scan dengan background putih).
-
----
-
-## Ringkasan Singkat
-- Region features (R-CNN) gagal menangkap coretan karena model pretrained COCO tidak mengenali bentuk abstrak.
-- Output sebelumnya sering kosong (0 region) sehingga fitur tidak informatif untuk model.
-- Global features (ResNet pooled) menghasilkan representasi stabil dan konsisten untuk gambar sketsa.
+Dokumen ini menjelaskan alasan memakai **region features** berbasis **ink-based bounding box** untuk dataset coretan anak, serta membedakannya dari pendekatan R-CNN COCO dan global features.
 
 ---
 
-## Kenapa R-CNN Tidak Dipakai Lagi
-
-### 1) Ketidakcocokan domain
-R-CNN pretrained pada COCO (foto objek nyata), sedangkan coretan anak:
-- Bentuknya abstrak, tidak mengikuti kelas objek COCO.
-- Struktur garis dan pola lebih dominan daripada objek semantik.
-
-Akibatnya, detektor tidak menemukan objek sehingga tidak ada bounding box yang lolos threshold.
-
-### 2) Output kosong → fitur tidak bermakna
-Gejala yang muncul pada eksperimen sebelumnya:
-- avg_regions = 0
-- score_mean = 0
-- Visual box hanya menampilkan gambar asli tanpa kotak
-
-Artinya fitur ROI tidak pernah terbentuk sehingga model menerima informasi visual yang sangat minim.
-
-### 3) R-CNN fokus pada objek, bukan pola garis
-Coretan anak lebih cocok dipahami lewat tekstur, pola stroke, dan komposisi.  
-R-CNN cenderung mencari objek semantik, sehingga gagal menangkap sinyal visual penting pada sketsa.
+## Ringkasan
+- Kita **tidak** menggunakan R-CNN pretrained COCO karena domain coretan anak sangat berbeda dari foto objek nyata.
+- Kita memakai **ink segmentation + contour** untuk mendeteksi area coretan, lalu **crop** tiap box dan ekstrak fitur ResNet per region.
+- Hasilnya: region features lebih stabil dari R-CNN dan tetap mempertahankan informasi lokal (lebih detail daripada global pooling).
 
 ---
 
-## Global Features: Solusi yang Lebih Cocok
+## Kenapa Bukan R-CNN COCO
+1. Domain mismatch
+   - R-CNN COCO mencari objek semantik (mobil, orang, dll).
+   - Coretan anak bersifat abstrak, tidak sesuai label COCO.
+2. Sering kosong
+   - Detektor tidak menemukan objek, hasil 0 box.
+   - Model mendapat fitur kosong, learning menjadi lemah.
 
-Global features menggunakan backbone ResNet dan mengambil vektor fitur dari global average pooling.  
-Satu gambar direpresentasikan sebagai satu vektor fitur, tanpa proses deteksi objek.
+---
 
-Keuntungan utama:
-- Stabil untuk gambar abstrak dan sketsa.
-- Tidak tergantung pada bounding box.
-- Lebih cepat dan konsisten untuk batch besar.
+## Kenapa Ink-BBox Lebih Cocok
+- Tidak bergantung pada label objek, hanya pada **tinta/garis** di kertas.
+- Box merepresentasikan **gumpalan coretan** (stroke clusters).
+- Lebih robust untuk sketsa abstrak.
+- Tetap menjaga informasi lokal yang hilang pada global features.
 
 ---
 
 ## Perbandingan Singkat
 
-| Aspek | Region Features (R-CNN) | Global Features (ResNet) |
-|---|---|---|
-| Kecocokan untuk coretan | Rendah | Tinggi |
-| Risiko fitur kosong | Tinggi | Rendah |
-| Ketergantungan bounding box | Ya | Tidak |
-| Kecepatan ekstraksi | Lebih lambat | Lebih cepat |
-| Stabilitas hasil | Tidak stabil | Stabil |
+| Aspek | R-CNN COCO | Ink-BBox (Saat Ini) | Global Features |
+|---|---|---|---|
+| Kecocokan untuk coretan | Rendah | Tinggi | Sedang |
+| Risiko box kosong | Tinggi | Rendah | Tidak ada |
+| Informasi lokal | Ada | Ada | Tidak |
+| Stabilitas hasil | Tidak stabil | Stabil | Stabil |
 
 ---
 
-## Diagram Alur (Mermaid)
+## Pipeline Ink-BBox (Mermaid)
 
-### Pipeline Lama (R-CNN)
 ```mermaid
 flowchart LR
-    A[Image Coretan] --> B[R-CNN COCO Detector]
-    B -->|Tidak ada objek| C[0 Bounding Box]
-    C --> D[Features kosong]
-    D --> E[Model sulit belajar]
-```
-
-### Pipeline Baru (Global Features)
-```mermaid
-flowchart LR
-    A[Image Coretan] --> B[ResNet Global Pooling]
-    B --> C[Feature Vector 2048-d]
-    C --> D[Representasi stabil]
-    D --> E[Model belajar lebih konsisten]
+    A[Image Coretan] --> B[Ink Segmentation + Contours]
+    B --> C[Bounding Boxes]
+    C --> D[Crop per Box]
+    D --> E[ResNet Features per Region]
+    E --> F[.npz: features, boxes, scores, hw]
 ```
 
 ---
 
-## Rekomendasi Penggunaan (Global Features)
-
-Untuk dataset coretan anak:
-- Gunakan ResNet50 global features
-- Gunakan k = 1
-- Set img_dim = 2048 saat training
+## Rekomendasi Penggunaan
 
 Contoh perintah:
 ```bash
-python extract_regions.py --dataset_dir "./Dataset" --global_backbone resnet50 --k 1 --viz
+python extract_regions.py --dataset_dir "./Dataset" --backbone resnet50 --k 36 --viz
 ```
+
+Jika coretan kecil dan box terlalu sedikit:
+- Turunkan `--min_area`
+- Naikkan `--dilate`
+- Uji `--binarize adaptive`
 
 ---
 
-## Kapan R-CNN Masih Mungkin Dipakai
-R-CNN dapat dipertimbangkan jika:
-- Dataset berupa foto objek nyata.
-- Ada bounding box yang jelas dan konsisten.
-- Tersedia anotasi objek atau fine-tuning detector khusus.
-
-Untuk coretan anak, global features adalah pilihan yang paling masuk akal dan stabil.
-
+## Catatan
+- Global features masih bisa dipakai sebagai baseline (k=1), tetapi untuk eksplorasi lokal disarankan menggunakan ink-bbox.
+- Pipeline ini sepenuhnya berbasis **ink mask** sehingga cocok untuk coretan anak dengan background putih.

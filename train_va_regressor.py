@@ -448,8 +448,8 @@ def plot_training_curves(history: List[Dict], save_path: Path) -> None:
 
 def main():
     ap = argparse.ArgumentParser(description="Train VA regressor on EmoBank")
-    ap.add_argument("--base_model", type=str, default="bert-base-uncased",
-                    help="Base transformer model (default: bert-base-uncased)")
+    ap.add_argument("--base_model", type=str, default="roberta-base",
+                    help="Base transformer model (default: roberta-base)")
     ap.add_argument("--dataset_name", type=str, default="emobank",
                     help="HuggingFace dataset name (default: emobank)")
     ap.add_argument("--dataset_csv", type=str, default="https://github.com/JULIELab/EmoBank/raw/master/corpus/emobank.csv",

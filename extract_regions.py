@@ -1,49 +1,32 @@
-
 """
 extract_regions.py
-Precompute global visual features for each image and save as .npz.
+Extract region features using ink-based bounding boxes.
 
-This uses a global ResNet backbone (resnet18/resnet50) and saves pooled features as:
-  - features: [K, D] float16   (K usually 1 for global)
-  - boxes:    [K, 4] float32   (zeros)
-  - scores:   [K] float32      (ones)
-  - image_h, image_w
+Pipeline:
+1) Detect ink blobs -> bounding boxes.
+2) Crop each box and extract ResNet features per region.
+3) Save .npz with features, boxes, scores, image_h, image_w.
 
-Architecture:
-- Global backbone: ResNet-18 or ResNet-50
-- Feature dim: 512 (resnet18) or 2048 (resnet50)
-- In your ITIN model config, set img_dim accordingly (512 or 2048).
-
-Local usage (with GPU/CUDA):
-  1) Ensure CUDA-enabled PyTorch is installed
-  2) python extract_regions.py --k 36
-  
-  Optional arguments:
-    --dataset_dir: Path to dataset folder (default: ./Dataset)
-    --out_dir: Path to output folder (default: ./Dataset/Bottom)
-    --device: Device to use (default: cuda)
-    --global_backbone: Backbone for global features (resnet18/resnet50)
-    --viz: Save visualization outputs (sample images + histograms)
-    --viz_samples: Number of sample images to visualize (default: 20)
-    --viz_out: Output directory for visualizations (default: ./Dataset/Bottom/Visuals)
-    --max_images: Max total images to process (default: all)
-    --shuffle: Shuffle image list before limiting (default: False)
-    --overwrite: Overwrite existing .npz files (default: False)
+Notes:
+- --k controls number of regions kept per image (pad with zeros if fewer).
+- Backbone: resnet18 (512-d) or resnet50 (2048-d).
 """
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import List
+from typing import List, Tuple
 import random
+import json
 
 import numpy as np
 import torch
 import torchvision
-from PIL import Image
-from PIL import ImageDraw, ImageFont
 from torchvision import transforms
+from PIL import Image, ImageDraw, ImageFont
+
+import cv2
 
 
 def print_gpu_info():
@@ -53,86 +36,329 @@ def print_gpu_info():
     print("=" * 60)
     print(f"PyTorch version: {torch.__version__}")
     print(f"CUDA available: {torch.cuda.is_available()}")
-    
+
     if torch.cuda.is_available():
         print(f"CUDA version: {torch.version.cuda}")
         print(f"cuDNN version: {torch.backends.cudnn.version()}")
         print(f"Number of GPUs: {torch.cuda.device_count()}")
-        
+
         for i in range(torch.cuda.device_count()):
             props = torch.cuda.get_device_properties(i)
             print(f"\nGPU {i}: {props.name}")
             print(f"  - Compute capability: {props.major}.{props.minor}")
             print(f"  - Total memory: {props.total_memory / 1024**3:.2f} GB")
             print(f"  - Multi-processor count: {props.multi_processor_count}")
-        
+
         # Enable cudnn benchmark for faster convolutions
         torch.backends.cudnn.benchmark = True
-        print(f"\ncuDNN benchmark mode: Enabled")
+        print("\ncuDNN benchmark mode: Enabled")
     else:
         print("\n[WARNING] CUDA is not available! Running on CPU will be slow.")
         print("Please ensure you have:")
         print("  1. NVIDIA GPU with CUDA support")
         print("  2. CUDA Toolkit installed")
         print("  3. PyTorch with CUDA support (pip install torch torchvision --index-url https://download.pytorch.org/whl/cu118)")
-    
+
     print("=" * 60)
 
 
 def list_images(root: Path) -> List[Path]:
-    exts = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+    exts = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
     return [p for p in root.rglob("*") if p.suffix.lower() in exts]
 
 
-@torch.no_grad()
-def extract_global_for_one(model, tf_img, img_path: Path, device: torch.device, k: int = 1):
-    img = Image.open(img_path).convert("RGB")
-    w, h = img.size
-    x = tf_img(img).unsqueeze(0).to(device)  # [1,3,224,224]
-    feat = model(x).flatten(1)  # [1, D]
-    feat_np = feat.detach().cpu().numpy().astype(np.float16)
-    if k > 1:
-        feat_np = np.repeat(feat_np, k, axis=0)
-    boxes = np.zeros((k, 4), dtype=np.float32)
-    scores = np.ones((k,), dtype=np.float32)
-    feat_norm = float(np.linalg.norm(feat_np[0])) if feat_np.size else 0.0
-    return feat_np, boxes, scores, h, w, 1, feat_norm
+def clamp_xyxy(box: List[int], w: int, h: int) -> List[int]:
+    x1, y1, x2, y2 = [int(v) for v in box]
+    x1 = max(0, min(x1, w - 1))
+    y1 = max(0, min(y1, h - 1))
+    x2 = max(x1 + 1, min(x2, w))
+    y2 = max(y1 + 1, min(y2, h))
+    return [x1, y1, x2, y2]
+
+
+def iou_xyxy(a: List[int], b: List[int]) -> float:
+    ax1, ay1, ax2, ay2 = a
+    bx1, by1, bx2, by2 = b
+    inter_x1 = max(ax1, bx1)
+    inter_y1 = max(ay1, by1)
+    inter_x2 = min(ax2, bx2)
+    inter_y2 = min(ay2, by2)
+    iw = max(0, inter_x2 - inter_x1)
+    ih = max(0, inter_y2 - inter_y1)
+    inter = iw * ih
+    area_a = max(0, ax2 - ax1) * max(0, ay2 - ay1)
+    area_b = max(0, bx2 - bx1) * max(0, by2 - by1)
+    union = area_a + area_b - inter + 1e-9
+    return inter / union
+
+
+def merge_boxes(boxes: List[List[int]], iou_thr: float = 0.15) -> List[List[int]]:
+    """
+    Greedy merge boxes that overlap slightly.
+    Useful to combine close ink blobs that belong to one 'object'.
+    """
+    if len(boxes) <= 1:
+        return boxes
+
+    boxes = [list(b) for b in boxes]
+    merged = True
+    while merged:
+        merged = False
+        new_boxes = []
+        used = [False] * len(boxes)
+        for i in range(len(boxes)):
+            if used[i]:
+                continue
+            a = boxes[i]
+            bx1, by1, bx2, by2 = a
+            used[i] = True
+            for j in range(i + 1, len(boxes)):
+                if used[j]:
+                    continue
+                b = boxes[j]
+                if iou_xyxy(a, b) >= iou_thr:
+                    bx1 = min(bx1, b[0])
+                    by1 = min(by1, b[1])
+                    bx2 = max(bx2, b[2])
+                    by2 = max(by2, b[3])
+                    used[j] = True
+                    merged = True
+            new_boxes.append([bx1, by1, bx2, by2])
+        boxes = new_boxes
+    return boxes
+
+
+def detect_bboxes_ink(
+    img_bgr,
+    invert: str = "auto",
+    binarize: str = "otsu",
+    dilate: int = 7,
+    close_iter: int = 2,
+    open_iter: int = 0,
+    min_area: int = 300,
+    max_boxes: int = 50,
+    merge_iou: float = 0.15,
+):
+    """
+    Detect bounding boxes by ink segmentation + connected components/contours.
+    Returns:
+      boxes_xyxy: (N, 4) list
+      scores: (N,) list (pseudo-confidence)
+      mask: binary mask used
+    """
+    h, w = img_bgr.shape[:2]
+    gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+
+    # Decide invert: doodles usually black ink on white paper
+    if invert == "auto":
+        inv = gray.mean() > 127
+    else:
+        inv = (invert.lower() == "yes")
+
+    # Binarize
+    if binarize == "adaptive":
+        mask = cv2.adaptiveThreshold(
+            gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+            cv2.THRESH_BINARY, 31, 5
+        )
+    else:
+        _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+
+    # We want ink = 1 (white) on black background for morphology/contours
+    if inv:
+        mask_ink = 255 - mask
+    else:
+        mask_ink = mask.copy()
+
+    # Remove tiny specks / connect strokes (morphology)
+    if dilate > 0:
+        k = max(1, int(dilate))
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+        for _ in range(max(0, int(close_iter))):
+            mask_ink = cv2.morphologyEx(mask_ink, cv2.MORPH_CLOSE, kernel)
+        for _ in range(max(0, int(open_iter))):
+            mask_ink = cv2.morphologyEx(mask_ink, cv2.MORPH_OPEN, kernel)
+
+    # Find contours
+    cnts, _ = cv2.findContours(mask_ink, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+    boxes = []
+    scores = []
+    total_area = float(w * h)
+
+    for c in cnts:
+        x, y, bw, bh = cv2.boundingRect(c)
+        area = bw * bh
+        if area < min_area:
+            continue
+
+        roi = mask_ink[y:y + bh, x:x + bw]
+        ink_ratio = (roi > 0).mean()
+        rel_area = area / total_area
+        score = float(0.7 * ink_ratio + 0.3 * min(1.0, rel_area * 5.0))
+
+        boxes.append([x, y, x + bw, y + bh])
+        scores.append(score)
+
+    # Merge slightly overlapping boxes (optional)
+    if merge_iou and len(boxes) > 1:
+        boxes = merge_boxes(boxes, iou_thr=float(merge_iou))
+
+        new_scores = []
+        for x1, y1, x2, y2 in boxes:
+            x1, y1, x2, y2 = clamp_xyxy([x1, y1, x2, y2], w, h)
+            roi = mask_ink[y1:y2, x1:x2]
+            if roi.size == 0:
+                new_scores.append(0.0)
+                continue
+            ink_ratio = (roi > 0).mean()
+            area = max(1, (x2 - x1) * (y2 - y1))
+            rel_area = area / total_area
+            new_scores.append(float(0.7 * ink_ratio + 0.3 * min(1.0, rel_area * 5.0)))
+        scores = new_scores
+
+    # Sort by score desc, keep top max_boxes
+    if len(boxes) > 0:
+        order = np.argsort(-np.array(scores))
+        order = order[:max_boxes]
+        boxes = [boxes[i] for i in order]
+        scores = [scores[i] for i in order]
+
+    boxes = [clamp_xyxy(b, w, h) for b in boxes]
+
+    return boxes, scores, mask_ink
+
+
+def load_region_backbone(backbone_name: str, device: torch.device):
+    print(f"\n[INFO] Loading Region Backbone: {backbone_name}...")
+    if backbone_name == "resnet18":
+        base = torchvision.models.resnet18(weights="DEFAULT")
+        dim = 512
+    else:
+        base = torchvision.models.resnet50(weights="DEFAULT")
+        dim = 2048
+    model = torch.nn.Sequential(*list(base.children())[:-1]).to(device).eval()
+    tf_img = transforms.Compose([
+        transforms.Resize((224, 224)),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406],
+                             std=[0.229, 0.224, 0.225]),
+    ])
+    print(f"[INFO] Region backbone loaded! Feature dim: {dim}")
+    return model, tf_img, dim
+
+
+def draw_boxes_pil(img: Image.Image, boxes: List[List[int]], scores=None, show_score: bool = True) -> Image.Image:
+    out = img.copy()
+    draw = ImageDraw.Draw(out)
+    font = ImageFont.load_default()
+    for i, b in enumerate(boxes):
+        x1, y1, x2, y2 = b
+        draw.rectangle([x1, y1, x2, y2], outline=(0, 255, 0), width=2)
+        if show_score and scores is not None and i < len(scores):
+            s = float(scores[i])
+            text = f"{s:.2f}"
+            bbox = draw.textbbox((0, 0), text, font=font)
+            pad = 2
+            tx = x1
+            ty = max(0, y1 - (bbox[3] - bbox[1]) - pad * 2)
+            draw.rectangle([tx, ty, tx + (bbox[2] - bbox[0]) + pad * 2,
+                            ty + (bbox[3] - bbox[1]) + pad * 2], fill=(255, 255, 255))
+            draw.text((tx + pad, ty + pad), text, fill=(0, 0, 0), font=font)
+    return out
 
 
 @torch.no_grad()
-def extract_global_for_one(model, tf_img, img_path: Path, device: torch.device, k: int = 1):
-    img = Image.open(img_path).convert("RGB")
-    w, h = img.size
-    x = tf_img(img).unsqueeze(0).to(device)  # [1,3,224,224]
-    feat = model(x).flatten(1)  # [1, D]
-    feat_np = feat.detach().cpu().numpy().astype(np.float16)
-    if k > 1:
-        feat_np = np.repeat(feat_np, k, axis=0)
-    boxes = np.zeros((k, 4), dtype=np.float32)
-    scores = np.ones((k,), dtype=np.float32)
-    feat_norm = float(np.linalg.norm(feat_np[0])) if feat_np.size else 0.0
-    return feat_np, boxes, scores, h, w, 1, feat_norm
+def extract_region_features(
+    img_pil: Image.Image,
+    boxes: List[List[int]],
+    scores: List[float],
+    model,
+    tf_img,
+    device: torch.device,
+    k: int,
+):
+    w, h = img_pil.size
+    valid_boxes: List[List[int]] = []
+    valid_scores: List[float] = []
+    crops = []
+
+    for b, s in zip(boxes, scores):
+        b = clamp_xyxy(b, w, h)
+        if b[2] <= b[0] or b[3] <= b[1]:
+            continue
+        crop = img_pil.crop((b[0], b[1], b[2], b[3]))
+        crops.append(tf_img(crop))
+        valid_boxes.append(b)
+        valid_scores.append(float(s))
+
+    if len(crops) == 0:
+        # Fallback to full image if no boxes
+        valid_boxes = [[0, 0, w, h]]
+        valid_scores = [1.0]
+        crops = [tf_img(img_pil)]
+
+    batch = torch.stack(crops).to(device)
+    feats = model(batch).flatten(1)
+    feat_np = feats.detach().cpu().numpy().astype(np.float16)
+    feat_norms = np.linalg.norm(feat_np.astype(np.float32), axis=1).tolist()
+
+    num_kept = len(valid_boxes)
+
+    # Pad/crop to k
+    if k is not None:
+        if num_kept < k:
+            pad = np.zeros((k - num_kept, feat_np.shape[1]), dtype=np.float16)
+            feat_np = np.concatenate([feat_np, pad], axis=0)
+            valid_boxes.extend([[0, 0, 0, 0]] * (k - num_kept))
+            valid_scores.extend([0.0] * (k - num_kept))
+        elif num_kept > k:
+            feat_np = feat_np[:k]
+            valid_boxes = valid_boxes[:k]
+            valid_scores = valid_scores[:k]
+            feat_norms = feat_norms[:k]
+            num_kept = k
+
+    boxes_arr = np.array(valid_boxes, dtype=np.float32)
+    scores_arr = np.array(valid_scores, dtype=np.float32)
+    return feat_np, boxes_arr, scores_arr, num_kept, feat_norms
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Extract global visual features from images (GPU accelerated)")
+    ap = argparse.ArgumentParser(description="Extract ink-based region features (bbox + ResNet)")
     ap.add_argument("--dataset_dir", type=str, default="./Dataset",
                     help='Path to dataset folder containing Images/train and Images/test (default: ./Dataset)')
     ap.add_argument("--out_dir", type=str, default="./Dataset/Bottom",
                     help='Path to output folder for extracted features (default: ./Dataset/Bottom)')
     ap.add_argument("--k", type=int, default=36,
-                    help='Number of top regions to extract per image (default: 36)')
+                    help='Number of regions to keep per image (default: 36)')
     ap.add_argument("--device", type=str, default="cuda",
                     help='Device to use: cuda or cpu (default: cuda)')
-    ap.add_argument("--global_backbone", type=str, default="resnet50",
-                    choices=["resnet18", "resnet50"],
-                    help="Backbone for global features (default: resnet50)")
+    ap.add_argument("--backbone", "--region_backbone", "--global_backbone", dest="backbone", type=str,
+                    default="resnet50", choices=["resnet18", "resnet50"],
+                    help="Backbone for region features (default: resnet50). Alias: --global_backbone")
+
+    # Detection params (ink-based)
+    ap.add_argument("--invert", type=str, default="auto", choices=["auto", "yes", "no"])
+    ap.add_argument("--binarize", type=str, default="otsu", choices=["otsu", "adaptive"])
+    ap.add_argument("--dilate", type=int, default=7, help="Kernel size morphology (>=1).")
+    ap.add_argument("--close_iter", type=int, default=2)
+    ap.add_argument("--open_iter", type=int, default=0)
+    ap.add_argument("--min_area", type=int, default=300)
+    ap.add_argument("--merge_iou", type=float, default=0.15,
+                    help="Merge boxes if IoU >= threshold (0 disables).")
+
+    # Visualization
     ap.add_argument("--viz", action="store_true", default=False,
                     help="Save visualization outputs (sample boxes + histograms)")
     ap.add_argument("--viz_samples", type=int, default=20,
                     help="Number of sample images to visualize (default: 20)")
     ap.add_argument("--viz_out", type=str, default="./Dataset/Bottom/Visuals",
                     help="Output directory for visualizations (default: ./Dataset/Bottom/Visuals)")
+    ap.add_argument("--viz_masks", action="store_true", default=False,
+                    help="Also save ink masks for visual inspection")
+
+    # Control
     ap.add_argument("--max_images", type=int, default=None,
                     help="Max total images to process across train+test (default: all)")
     ap.add_argument("--shuffle", action="store_true", default=False,
@@ -145,11 +371,11 @@ def main():
 
     # Print GPU information
     print_gpu_info()
-    
-    # Setup paths (local paths, no Google Drive)
+
+    # Setup paths
     ds_root = Path(args.dataset_dir).resolve()
     out_root = Path(args.out_dir).resolve()
-    
+
     print(f"\nDataset directory: {ds_root}")
     print(f"Output directory: {out_root}")
 
@@ -157,46 +383,36 @@ def main():
     # Dataset/Images/train/<Class>/*.jpg
     # Dataset/Images/test/<Class>/*.jpg
     img_train = ds_root / "Images" / "train"
-    img_test  = ds_root / "Images" / "test"
+    img_test = ds_root / "Images" / "test"
 
     # Setup device with GPU preference
     if args.device == "cuda" and torch.cuda.is_available():
         device = torch.device("cuda")
         print(f"\n[INFO] Using GPU: {torch.cuda.get_device_name(0)}")
-        # Clear GPU cache before starting
         torch.cuda.empty_cache()
     else:
         device = torch.device("cpu")
-        print(f"\n[INFO] Using CPU (this will be slower)")
-    
-    print(f"\nLoading Global Backbone: {args.global_backbone}...")
-    if args.global_backbone == "resnet18":
-        base = torchvision.models.resnet18(weights="DEFAULT")
-        global_dim = 512
-    else:
-        base = torchvision.models.resnet50(weights="DEFAULT")
-        global_dim = 2048
-    # Remove classification head -> global pooled features
-    global_model = torch.nn.Sequential(*list(base.children())[:-1]).to(device).eval()
-    global_tf = transforms.Compose([
-        transforms.Resize((224, 224)),
-        transforms.ToTensor(),
-        transforms.Normalize(mean=[0.485, 0.456, 0.406],
-                             std=[0.229, 0.224, 0.225]),
-    ])
-    print(f"[INFO] Global feature dimension: {global_dim}")
-    if args.k != 1:
-        print(f"[WARN] Global mode detected. Consider setting --k 1 (current: {args.k}).")
+        print("\n[INFO] Using CPU (this will be slower)")
+
+    # Load backbone
+    region_model, region_tf, img_dim = load_region_backbone(args.backbone, device)
+    print(f"[INFO] Region feature dimension: {img_dim}")
 
     # Visualization containers
     counts_all: List[int] = []
+    scores_all: List[float] = []
+    area_ratios: List[float] = []
     feature_norms: List[float] = []
     viz_saved = 0
     if args.viz:
         viz_root = Path(args.viz_out).resolve()
         viz_root.mkdir(parents=True, exist_ok=True)
+        if args.viz_masks:
+            (viz_root / "masks").mkdir(parents=True, exist_ok=True)
 
     remaining = args.max_images
+    processed = 0
+
     for split_root, split_name in [(img_train, "train"), (img_test, "test")]:
         if not split_root.exists():
             print(f"[WARN] Missing folder: {split_root}")
@@ -213,61 +429,104 @@ def main():
         print(f"\nFound {len(images)} images in {split_root}")
 
         for i, img_path in enumerate(images, 1):
-            # mirror folder structure under out_root:
             rel = img_path.relative_to(ds_root)  # Images/train/Class/file.jpg
-            out_path = out_root / rel
-            out_path = out_path.with_suffix(".npz")  # Bottom/Images/train/Class/file.npz
+            out_path = (out_root / rel).with_suffix(".npz")
             out_path.parent.mkdir(parents=True, exist_ok=True)
 
             if out_path.exists() and not args.overwrite:
                 continue
 
             try:
-                feats, boxes, scores, h, w, num_kept, feat_norm = extract_global_for_one(
-                    model=global_model,
-                    tf_img=global_tf,
-                    img_path=img_path,
-                    device=device,
-                    k=args.k
+                img_bgr = cv2.imread(str(img_path))
+                if img_bgr is None:
+                    print(f"[WARN] Failed to read: {img_path}")
+                    continue
+
+                h, w = img_bgr.shape[:2]
+
+                boxes, scores, mask = detect_bboxes_ink(
+                    img_bgr,
+                    invert=args.invert,
+                    binarize=args.binarize,
+                    dilate=args.dilate,
+                    close_iter=args.close_iter,
+                    open_iter=args.open_iter,
+                    min_area=args.min_area,
+                    max_boxes=max(1, int(args.k)),
+                    merge_iou=args.merge_iou,
                 )
+
+                if len(boxes) == 0:
+                    boxes = [[0, 0, w, h]]
+                    scores = [1.0]
+
+                # Sort by score desc (safety)
+                if len(scores) > 0:
+                    order = np.argsort(-np.array(scores))
+                    boxes = [boxes[i] for i in order]
+                    scores = [scores[i] for i in order]
+
+                # Keep top-k
+                if args.k is not None and len(boxes) > args.k:
+                    boxes = boxes[:args.k]
+                    scores = scores[:args.k]
+
+                # Convert to PIL for crops/vis
+                img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+                img_pil = Image.fromarray(img_rgb)
+
+                feats, boxes_arr, scores_arr, num_kept, feat_norms = extract_region_features(
+                    img_pil=img_pil,
+                    boxes=boxes,
+                    scores=scores,
+                    model=region_model,
+                    tf_img=region_tf,
+                    device=device,
+                    k=args.k,
+                )
+
                 np.savez(
                     out_path,
                     features=feats,
-                    boxes=boxes,
-                    scores=scores,
+                    boxes=boxes_arr,
+                    scores=scores_arr,
                     image_h=np.int32(h),
                     image_w=np.int32(w),
                 )
-                if args.viz:
-                    counts_all.append(num_kept)
-                    if feat_norm is not None:
-                        feature_norms.append(feat_norm)
-                    if viz_saved < args.viz_samples:
-                        # Save visualization with info text
-                        try:
-                            img = Image.open(img_path).convert("RGB")
-                            draw = ImageDraw.Draw(img)
-                            font = ImageFont.load_default()
-                            text = f"Global feat (norm={feat_norm:.2f})" if feat_norm is not None else "Global feat"
-                            bbox = draw.textbbox((0, 0), text, font=font)
-                            pad = 4
-                            draw.rectangle([0, 0, bbox[2] + pad * 2, bbox[3] + pad * 2], fill=(255, 255, 255))
-                            draw.text((pad, pad), text, fill=(0, 0, 0), font=font)
-                            viz_path = viz_root / f"{split_name}_{img_path.stem}_global.png"
-                            img.save(viz_path)
-                            viz_saved += 1
-                        except Exception as e:
-                            print(f"[WARN] Failed to save viz for {img_path.name}: {e}")
+
+                # Stats
+                counts_all.append(num_kept)
+                scores_all.extend(scores[:num_kept])
+                for b in boxes[:num_kept]:
+                    b = clamp_xyxy(b, w, h)
+                    area = (b[2] - b[0]) * (b[3] - b[1])
+                    area_ratios.append(area / float(w * h))
+                feature_norms.extend(feat_norms)
+                processed += 1
+
+                # Visualization
+                if args.viz and viz_saved < args.viz_samples:
+                    try:
+                        vis = draw_boxes_pil(img_pil, boxes[:num_kept], scores[:num_kept], show_score=True)
+                        viz_path = viz_root / f"{split_name}_{img_path.stem}_boxes.png"
+                        vis.save(viz_path)
+                        viz_saved += 1
+
+                        if args.viz_masks and mask is not None:
+                            mask_path = viz_root / "masks" / f"{split_name}_{img_path.stem}_mask.png"
+                            Image.fromarray(mask).save(mask_path)
+                    except Exception as e:
+                        print(f"[WARN] Failed to save viz for {img_path.name}: {e}")
+
                 if i % 50 == 0:
                     print(f"[{split_name}] processed {i}/{len(images)}")
-                    # Print GPU memory usage if using CUDA
                     if device.type == "cuda":
                         allocated = torch.cuda.memory_allocated() / 1024**3
                         reserved = torch.cuda.memory_reserved() / 1024**3
                         print(f"  GPU memory: {allocated:.2f} GB allocated, {reserved:.2f} GB reserved")
+
             except Exception as e:
                 print(f"[ERROR] {img_path}: {e}")
-                # Clear GPU cache on error to prevent memory issues
                 if device.type == "cuda":
                     torch.cuda.empty_cache()
 
@@ -275,25 +534,72 @@ def main():
     if args.viz:
         try:
             import matplotlib.pyplot as plt
-            import json
+
+            if counts_all:
+                plt.figure(figsize=(6, 4))
+                plt.hist(counts_all, bins=range(1, max(counts_all) + 2), color="green", alpha=0.8)
+                plt.xlabel("Regions per Image")
+                plt.ylabel("Count")
+                plt.title("Region Count Distribution")
+                plt.grid(alpha=0.3)
+                plt.tight_layout()
+                plt.savefig(viz_root / "region_counts_hist.png", dpi=150)
+                plt.close()
+
+            if scores_all:
+                plt.figure(figsize=(6, 4))
+                plt.hist(scores_all, bins=30, color="orange", alpha=0.8)
+                plt.xlabel("Score")
+                plt.ylabel("Count")
+                plt.title("Region Score Distribution")
+                plt.grid(alpha=0.3)
+                plt.tight_layout()
+                plt.savefig(viz_root / "region_scores_hist.png", dpi=150)
+                plt.close()
+
+            if area_ratios:
+                plt.figure(figsize=(6, 4))
+                plt.hist(area_ratios, bins=30, color="blue", alpha=0.8)
+                plt.xlabel("Area Ratio (box / image)")
+                plt.ylabel("Count")
+                plt.title("Region Area Ratio Distribution")
+                plt.grid(alpha=0.3)
+                plt.tight_layout()
+                plt.savefig(viz_root / "region_area_ratios_hist.png", dpi=150)
+                plt.close()
 
             if feature_norms:
                 plt.figure(figsize=(6, 4))
                 plt.hist(feature_norms, bins=30, color="purple", alpha=0.8)
                 plt.xlabel("Feature Norm")
                 plt.ylabel("Count")
-                plt.title("Global Feature Norm Distribution")
+                plt.title("Region Feature Norm Distribution")
                 plt.grid(alpha=0.3)
                 plt.tight_layout()
-                plt.savefig(viz_root / "global_feature_norms_hist.png", dpi=150)
+                plt.savefig(viz_root / "region_feature_norms_hist.png", dpi=150)
                 plt.close()
 
             stats = {
-                "mode": "global",
-                "num_images": len(counts_all),
-                "avg_regions": float(np.mean(counts_all)) if counts_all else 1.0,
+                "mode": "ink_bbox",
+                "num_images": processed,
+                "avg_regions": float(np.mean(counts_all)) if counts_all else 0.0,
+                "score_mean": float(np.mean(scores_all)) if scores_all else 0.0,
+                "score_std": float(np.std(scores_all)) if scores_all else 0.0,
+                "area_ratio_mean": float(np.mean(area_ratios)) if area_ratios else 0.0,
+                "area_ratio_std": float(np.std(area_ratios)) if area_ratios else 0.0,
                 "feature_norm_mean": float(np.mean(feature_norms)) if feature_norms else 0.0,
                 "feature_norm_std": float(np.std(feature_norms)) if feature_norms else 0.0,
+                "params": {
+                    "invert": args.invert,
+                    "binarize": args.binarize,
+                    "dilate": args.dilate,
+                    "close_iter": args.close_iter,
+                    "open_iter": args.open_iter,
+                    "min_area": args.min_area,
+                    "merge_iou": args.merge_iou,
+                    "k": args.k,
+                    "backbone": args.backbone,
+                },
             }
 
             with open(viz_root / "region_stats.json", "w", encoding="utf-8") as f:

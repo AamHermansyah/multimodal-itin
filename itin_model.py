@@ -265,19 +265,19 @@ class GatedFusionNew(nn.Module):
 
 @dataclass
 class ITINConfig:
-    img_dim: int = 1024          # region feature dimension produced by our extractor script
+    img_dim: int = 2048          # region feature dimension (resnet50 = 2048)
     embed_size: int = 1024       # shared embedding dim
     hidden_dim: int = 1024       # GRU hidden (per direction; averaged if bi)
     max_len: int = 100
     num_classes: int = 2         # Happiness/Sadness (adaptable)
     freeze_bert: bool = True
     dropout: float = 0.1
-    w_img_branch: float = 0.5    # weight of (fused + global_image) branch
-    w_txt_branch: float = 0.5    # weight of (fused + text_context) branch
+    w_img_branch: float = 0.7    # weight of (fused + global_image) branch
+    w_txt_branch: float = 0.3    # weight of (fused + text_context) branch
     use_va: bool = False         # include valence-arousal features
     va_dim: int = 2              # VA input dimension
     va_proj_dim: int = 64        # projection size for VA features
-    feature_mode: str = "global"   # global features (for feature extraction consistency)
+    feature_mode: str = "bbox"   # bbox features (ink-based detection)
 
 
 class ITINEmotionClassifier(nn.Module):

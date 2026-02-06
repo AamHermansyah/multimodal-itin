@@ -859,12 +859,12 @@ def main():
                     help='Maximum text sequence length (default: 100)')
     ap.add_argument("--k_regions", type=int, default=36,
                     help='Number of regions per image (default: 36)')
-    ap.add_argument("--img_dim", type=int, default=1024,
-                    help='Region feature dimension (default: 1024)')
+    ap.add_argument("--img_dim", type=int, default=2048,
+                    help='Region feature dimension (default: 2048 for resnet50)')
     ap.add_argument("--num_classes", type=int, default=2,
                     help='Number of emotion classes (default: 2)')
-    ap.add_argument("--feature_mode", type=str, default="global", choices=["global"],
-                    help="Feature extraction mode used to create .npz (default: global)")
+    ap.add_argument("--feature_mode", type=str, default="bbox", choices=["global", "bbox"],
+                    help="Feature extraction mode used to create .npz (default: bbox)")
     ap.add_argument("--use_va", action="store_true", default=False,
                     help="Use VA features (requires extract_va.py outputs)")
     ap.add_argument("--va_dir", type=str, default="./Dataset/VA",

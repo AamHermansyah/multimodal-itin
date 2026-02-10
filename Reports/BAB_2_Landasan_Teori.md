@@ -13,7 +13,7 @@ Klasifikasi emosi berbasis gambar coretan anak telah menjadi topik penelitian ya
 
 **Shen et al. (2021)** mengusulkan arsitektur **ITIN (Image-Text Interaction Network)** untuk klasifikasi gambar berbasis multimodal. ITIN menggunakan mekanisme *cross-modal attention* untuk menyelaraskan informasi visual dan tekstual, menghasilkan representasi yang lebih kaya dibandingkan pendekatan unimodal. Arsitektur ini menjadi dasar pengembangan sistem dalam penelitian ini.
 
-**Buechel dan Hahn (2017)** mengembangkan dataset **EmoBank** yang menyediakan anotasi emosi dimensional (Valence dan Arousal) untuk corpus teks berbahasa Inggris. Dataset ini menjadi sumber penting untuk melatih model regresi Valence-Arousal yang digunakan dalam penelitian ini.
+**Buechel dan Hahn (2017)** mengembangkan dataset **EmoBank** yang menyediakan anotasi emosi dimensional (Valence dan Arousal) untuk korpus teks berbahasa Inggris. Dataset ini menjadi sumber penting untuk melatih model regresi Valence-Arousal yang digunakan dalam penelitian ini.
 
 ### 2.1.2 State of the Art (SOTA)
 
@@ -33,6 +33,8 @@ Penelitian klasifikasi emosi pada gambar dan coretan anak telah berkembang dari 
 | 6 | Yildirim & Sürer | 2022 | KIDO | Visual | Vision Transformer | Happy/Sad | ~78% | Tidak multi modal, tanpa VA |
 
 **Analisis:** Penelitian-penelitian di atas menunjukkan tren peningkatan akurasi seiring dengan berkembangnya arsitektur *deep learning*. Namun, semua penelitian tersebut memiliki kesamaan keterbatasan: (1) hanya menggunakan **modalitas tunggal** (visual), dan (2) hanya menggunakan **label emosi diskret** tanpa mempertimbangkan dimensi emosi kontinu. Çiftçi et al. (2021) merupakan referensi utama karena menggunakan dataset KIDO yang sama dengan penelitian ini, namun pendekatan mereka belum memanfaatkan informasi tekstual (teks refleksi anak) yang tersedia dalam dataset.
+
+Jika ditinjau dari kebutuhan sistem pada penelitian ini, tabel tersebut menegaskan bahwa ruang peningkatan tidak hanya berada pada pemilihan backbone visual, tetapi juga pada perluasan sumber informasi emosi. Argumentasi ini selaras dengan rancangan pada BAB III yang menggabungkan citra, teks refleksi, dan fitur afektif kontinu.
 
 #### B. SOTA: Pembelajaran Multimodal untuk Pengenalan Emosi
 
@@ -55,6 +57,8 @@ Pendekatan multimodal telah menunjukkan keunggulan dibandingkan pendekatan unimo
 
 Namun, arsitektur ITIN belum pernah diaplikasikan untuk klasifikasi emosi pada gambar coretan anak, dan belum mengintegrasikan fitur afektif seperti Valence-Arousal.
 
+Dari perspektif metodologis, tabel ini menempatkan ITIN sebagai fondasi yang relevan tetapi belum final untuk domain penelitian ini. Penyesuaian arsitektur kemudian dilakukan pada BAB III melalui integrasi fitur VA dan pengaturan klasifikasi multimodal berbasis dua cabang.
+
 #### C. SOTA: Pendekatan Valence-Arousal dalam Affective Computing
 
 Pendekatan emosi dimensional berbasis Valence-Arousal telah banyak digunakan dalam *affective computing*. Berikut adalah perkembangan penelitian di domain ini:
@@ -70,6 +74,8 @@ Pendekatan emosi dimensional berbasis Valence-Arousal telah banyak digunakan dal
 
 **Analisis:** Penelitian terdahulu mengenai Valence-Arousal umumnya fokus pada satu domain saja (teks saja atau wajah saja) dan belum pernah diintegrasikan ke dalam arsitektur multimodal image-text untuk klasifikasi emosi pada gambar coretan anak. Buechel dan Hahn (2017) menggunakan pendekatan *regression* pada teks dengan loss MSE, sedangkan penelitian-penelitian selanjutnya mulai mengadopsi **CCC loss** (Lin, 1989) yang lebih sesuai untuk mengukur agreement antara prediksi dan ground truth. Penelitian ini mengadopsi kombinasi **CCC + MSE** (Acheampong et al., 2021) sebagai loss function untuk VA Regressor karena telah menunjukkan performa yang lebih baik.
 
+Pola perkembangan tersebut menunjukkan bahwa kualitas model VA bergantung pada keseimbangan antara ketepatan numerik dan kesesuaian pola prediksi. Oleh karena itu, skema pelatihan VA Regressor yang dirumuskan pada BAB III mempertahankan kombinasi CCC dan MSE sebagai komponen optimasi utama.
+
 #### D. Tabel Perbandingan Komprehensif SOTA
 
 Tabel berikut menyajikan perbandingan komprehensif antara penelitian ini dengan penelitian-penelitian SOTA yang paling relevan:
@@ -81,10 +87,14 @@ Tabel berikut menyajikan perbandingan komprehensif antara penelitian ini dengan 
 | **Arsitektur** | CNN | ITIN | BiLSTM | ResNet | **ITIN + VA** |
 | **Fusion** | - | Cross-Modal Attention | - | - | **Cross-Modal Attention + VA Enrichment** |
 | **Repr. Emosi** | Diskret | Diskret | Kontinu (VA) | Diskret + VA | **Diskret + VA** |
-| **VA Integration** | ❌ | ❌ | ✅ (output) | ✅ (auxiliary) | **✅ (input feature)** |
+| **Integrasi VA** | Tidak | Tidak | Ya (output) | Ya (auxiliary) | **Ya (fitur input)** |
 | **Dataset** | KIDO | Flickr30K/COCO | EmoBank | AffectNet | **KIDO + EmoBank** |
 | **Teks Refleksi** | Tersedia, tidak digunakan | Digunakan | Digunakan | Tidak ada | **Digunakan** |
 | **Kelas** | 2 (H/S) | Retrieval | Regresi | 7 + VA | **2 (H/S) + VA** |
+
+Tabel perbandingan komprehensif memperlihatkan bahwa kontribusi penelitian ini berada pada irisan tiga domain sekaligus, yaitu coretan anak, pembelajaran multimodal image-text, dan representasi emosi dimensional. Kombinasi tersebut belum muncul secara utuh pada penelitian-penelitian rujukan yang dibandingkan.
+
+Selain itu, tabel ini menegaskan bahwa kebaruan penelitian tidak terbatas pada akurasi akhir, melainkan pada strategi integrasi fitur VA sebagai masukan model klasifikasi. Arah ini disinkronkan dengan uraian teknis pada BAB III terkait ITIN + VA.
 
 #### E. Posisi Penelitian dalam Lanskap SOTA
 
@@ -108,7 +118,7 @@ flowchart TB
     end
     
     subgraph Ours ["Penelitian Ini"]
-        O["ITIN + VA Integration<br/>Multimodal + Emosi Kontinu<br/>pada Coretan Anak"]
+        O["ITIN + Integrasi VA<br/>Multimodal + Emosi Diskret<br/>dengan Fitur Kontinu"]
     end
     
     D1A --> O
@@ -120,7 +130,11 @@ flowchart TB
     style O fill:#a5d6a7,stroke:#2e7d32
 ```
 
-**[Gambar 2.X Posisi Penelitian Ini dalam Lanskap SOTA]**
+**[Gambar 2.1 Posisi Penelitian Ini dalam Lanskap SOTA]**
+
+Pemetaan pada Gambar 2.1 menegaskan bahwa penelitian ini merupakan titik konvergensi dari tiga arus kajian yang sebelumnya berkembang terpisah. Domain coretan anak menyediakan konteks masalah, domain multimodal menyediakan mekanisme interaksi visual-teks, sedangkan domain VA menyediakan representasi emosi kontinu.
+
+Kerangka integrasi tersebut menjadi dasar sinkronisasi konseptual dengan BAB III. Pada tahap implementasi, arah ini diterjemahkan ke rancangan ITIN yang diperkaya fitur VA sebagai masukan tambahan untuk meningkatkan kualitas klasifikasi emosi.
 
 ### 2.1.3 Kesenjangan Penelitian
 
@@ -134,7 +148,7 @@ Berdasarkan analisis SOTA yang telah diuraikan, teridentifikasi beberapa **kesen
 
 4. **Gap Integrasi VA**: Penelitian yang menggunakan Valence-Arousal (Buechel & Hahn, 2017; Deng et al., 2021) umumnya menggunakannya sebagai **output** prediksi atau **auxiliary task**, bukan sebagai **fitur input tambahan** yang diintegrasikan ke dalam proses klasifikasi utama.
 
-Penelitian ini mengisi kesenjangan tersebut dengan mengusulkan **integrasi fitur Valence-Arousal sebagai fitur input** pada arsitektur ITIN yang dimodifikasi untuk **deteksi emosi kontinu dari coretan anak**.
+Penelitian ini mengisi kesenjangan tersebut dengan mengusulkan **integrasi fitur Valence-Arousal sebagai fitur input** pada arsitektur ITIN yang dimodifikasi untuk **klasifikasi emosi diskret yang diperkaya informasi emosi kontinu** dari coretan anak.
 
 ---
 
@@ -164,14 +178,20 @@ quadrantChart
     quadrant-4 Calm, Relaxed, Serene
 ```
 
-**[Gambar 2.1 Circumplex Model of Affect]**
+**[Gambar 2.2 Circumplex Model of Affect]**
+
+Representasi emosi ditempatkan dalam ruang dua dimensi sehingga perubahan emosi dapat dibaca sebagai pergeseran posisi, bukan sekadar perpindahan label kategori, sebagaimana ditunjukkan pada Gambar 2.2. Pendekatan ini penting untuk menangkap nuansa emosi yang sering tidak terwakili ketika emosi diperlakukan secara biner.
+
+Dalam konteks penelitian ini, kerangka circumplex menjadi landasan teoritis untuk memasukkan komponen VA sebagai fitur afektif tambahan. Dengan demikian, model pada BAB III tetap melakukan klasifikasi diskret, tetapi didukung informasi kontinu yang memperkaya interpretasi kondisi emosional.
 
 | Dimensi | Deskripsi | Rentang |
 |---------|-----------|---------|
 | **Valence** | Tingkat kesenangan atau ketidaksenangan | Negatif ↔ Positif |
 | **Arousal** | Tingkat aktivasi atau energi | Tenang ↔ Aktif |
 
-Model ini memungkinkan representasi emosi yang lebih nuansa dibandingkan kategori diskret, karena setiap emosi dapat ditempatkan pada titik tertentu dalam ruang 2D.
+Tabel dimensi memperjelas bahwa valence dan arousal merepresentasikan aspek emosi yang saling melengkapi: valence menangkap polaritas perasaan, sedangkan arousal menangkap intensitas aktivasi. Kombinasi keduanya memungkinkan pemodelan emosi yang lebih kaya daripada pendekatan satu sumbu.
+
+Model ini memungkinkan representasi emosi yang lebih nuansa dibandingkan kategori diskret, karena setiap emosi dapat ditempatkan pada titik tertentu dalam ruang dua dimensi. Implikasi praktisnya, hasil prediksi VA dapat digunakan sebagai sinyal tambahan untuk mendukung keputusan klasifikasi utama.
 
 ### 2.2.2 Gambar Coretan Anak (Children's Drawings)
 
@@ -187,6 +207,10 @@ Gambar coretan anak telah lama digunakan sebagai alat asesmen psikologis karena 
 | Garis lemah/tipis | Energi rendah |
 | Objek tersenyum | Kebahagiaan |
 | Objek menangis | Kesedihan |
+
+Pemetaan elemen visual pada tabel memberikan justifikasi psikologis awal bahwa informasi emosi dapat diekstrak dari karakteristik gambar. Walaupun asosiasi tersebut tidak selalu deterministik pada setiap individu, pola-pola ini menjadi dasar hipotesis bahwa fitur visual coretan memuat sinyal afektif yang dapat dipelajari model.
+
+Dalam pelaksanaannya, tabel ini perlu dibaca bersama konteks multimodal karena makna visual sering dipengaruhi narasi anak pada teks refleksi. Prinsip tersebut konsisten dengan desain BAB III yang tidak hanya mengandalkan citra, tetapi juga memadukannya dengan informasi tekstual dan VA.
 
 #### B. Tantangan dalam Analisis Otomatis
 
@@ -212,7 +236,11 @@ flowchart LR
     F --> G["Output"]
 ```
 
-**[Gambar 2.2 Arsitektur Dasar CNN]**
+**[Gambar 2.3 Arsitektur Dasar CNN]**
+
+Alur pembentukan representasi visual berlangsung bertahap mulai dari ekstraksi pola lokal hingga pemetaan ke ruang keputusan, sebagaimana terlihat pada Gambar 2.3. Struktur bertingkat ini menjelaskan mengapa CNN efektif untuk menangkap karakteristik tekstur, bentuk, dan struktur spasial pada citra.
+
+Dalam domain coretan anak, pola visual cenderung tidak terstruktur seperti objek alamiah pada dataset umum. Oleh sebab itu, pemahaman terhadap alur CNN menjadi dasar untuk memilih strategi ekstraksi fitur yang sesuai pada implementasi di BAB III.
 
 | Layer | Fungsi |
 |-------|--------|
@@ -220,11 +248,17 @@ flowchart LR
 | **Pooling** | Reduksi dimensi dan invariansi translasi |
 | **Fully Connected** | Klasifikasi berdasarkan fitur yang diekstrak |
 
+Tabel fungsi layer menegaskan bahwa setiap komponen CNN memiliki peran berbeda namun saling bergantung dalam membentuk prediksi akhir. Kegagalan pada tahap ekstraksi fitur awal akan berdampak langsung pada kualitas representasi di tahap klasifikasi.
+
+Secara praktis, pemetaan fungsi ini menjadi landasan saat menentukan bagian jaringan yang dipakai sebagai feature extractor pada penelitian. Dengan demikian, desain model pada BAB III tetap memiliki justifikasi teoretis yang kuat dari sisi visi komputer.
+
 #### B. ResNet (Residual Network)
 
 **ResNet** (He et al., 2016) memperkenalkan konsep *residual learning* yang memungkinkan pelatihan jaringan sangat dalam. Konsep kunci adalah *skip connection*:
 
-$$y = F(x) + x$$
+$$y = F(x) + x \tag{1}$$
+
+Formula (1) menunjukkan bahwa keluaran blok residual merupakan penjumlahan antara transformasi terpelajar dan masukan awal.
 
 Dimana $F(x)$ adalah transformasi yang dipelajari dan $x$ adalah input asli. Arsitektur ResNet yang digunakan dalam penelitian ini:
 
@@ -233,13 +267,17 @@ Dimana $F(x)$ adalah transformasi yang dipelajari dan $x$ adalah input asli. Ars
 | ResNet18 | 18 layers | 512 | Global image features |
 | ResNet50 | 50 layers | 2048 | Region features |
 
+Perbandingan pada tabel menunjukkan alasan pemilihan dua varian ResNet untuk kebutuhan fitur yang berbeda. ResNet50 digunakan ketika dibutuhkan representasi region yang kaya, sedangkan ResNet18 memadai untuk konteks global dengan biaya komputasi yang lebih ringan.
+
+Pembagian fungsi tersebut konsisten dengan rancangan pada BAB III yang memisahkan jalur region feature dan global feature. Sinkronisasi ini penting agar pemilihan arsitektur tidak bersifat ad hoc, tetapi mengikuti kebutuhan representasi multimodal secara terukur.
+
 ### 2.2.4 Natural Language Processing (NLP)
 
 #### A. BERT (Bidirectional Encoder Representations from Transformers)
 
 **BERT** (Devlin et al., 2019) adalah model bahasa berbasis Transformer yang menggunakan *bidirectional context* untuk memahami teks. Karakteristik BERT:
 
-- **Pre-training**: Dilatih pada corpus besar dengan tugas *Masked Language Model* (MLM) dan *Next Sentence Prediction* (NSP)
+- **Pre-training**: Dilatih pada korpus besar dengan tugas *Masked Language Model* (MLM) dan *Next Sentence Prediction* (NSP)
 - **Fine-tuning**: Dapat di-*fine-tune* untuk berbagai tugas downstream
 - **Bidirectional**: Mempertimbangkan konteks kiri dan kanan secara bersamaan
 
@@ -253,7 +291,11 @@ flowchart LR
     B --> G["Hidden States<br/>[B, T, 768]"]
 ```
 
-**[Gambar 2.3 Arsitektur BERT]**
+**[Gambar 2.4 Arsitektur BERT]**
+
+Representasi BERT menekankan pembentukan konteks token secara dua arah sebelum menghasilkan hidden states, yang divisualisasikan pada Gambar 2.4. Mekanisme ini penting untuk tugas emosi karena makna emosional suatu kata sering bergantung pada kata sebelum dan sesudahnya.
+
+Keluaran hidden states dari BERT kemudian menjadi fondasi bagi tahap pemodelan urutan lanjutan, misalnya melalui BiGRU pada arsitektur penelitian. Dengan demikian, peran BERT tidak berdiri sendiri, tetapi menjadi bagian dari rantai ekstraksi fitur teks yang dijabarkan pada BAB III.
 
 #### B. RoBERTa (Robustly Optimized BERT Approach)
 
@@ -262,18 +304,25 @@ flowchart LR
 1. Pelatihan lebih lama dengan batch size lebih besar
 2. Penghapusan tugas NSP
 3. *Dynamic masking* selama pre-training
-4. Penggunaan corpus pelatihan yang lebih besar
+4. Penggunaan korpus pelatihan yang lebih besar
 
 RoBERTa digunakan dalam penelitian ini untuk model regresi Valence-Arousal karena performanya yang lebih baik pada tugas regresi.
+
+Pemilihan RoBERTa juga selaras dengan kebutuhan penelitian yang menuntut representasi semantik stabil pada skala kontinu. Oleh karena itu, komponen VA Regressor pada BAB III mengadopsi pendekatan berbasis RoBERTa untuk menghasilkan sinyal VA yang lebih informatif.
 
 #### C. Gated Recurrent Unit (GRU)
 
 **GRU** (Cho et al., 2014) adalah varian RNN yang lebih efisien dibandingkan LSTM. GRU menggunakan dua gate:
 
-$$z_t = \sigma(W_z \cdot [h_{t-1}, x_t])$$
-$$r_t = \sigma(W_r \cdot [h_{t-1}, x_t])$$
-$$\tilde{h}_t = \tanh(W \cdot [r_t \odot h_{t-1}, x_t])$$
-$$h_t = (1 - z_t) \odot h_{t-1} + z_t \odot \tilde{h}_t$$
+$$z_t = \sigma(W_z \cdot [h_{t-1}, x_t]) \tag{2}$$
+
+$$r_t = \sigma(W_r \cdot [h_{t-1}, x_t]) \tag{3}$$
+
+$$\tilde{h}_t = \tanh(W \cdot [r_t \odot h_{t-1}, x_t]) \tag{4}$$
+
+$$h_t = (1 - z_t) \odot h_{t-1} + z_t \odot \tilde{h}_t \tag{5}$$
+
+Rangkaian Formula (2) sampai Formula (5) menjelaskan alur pembaruan state pada GRU dari tahap penghitungan gate hingga pembentukan hidden state baru.
 
 Dimana:
 - $z_t$ = update gate
@@ -288,7 +337,9 @@ Dimana:
 
 **Self-attention** (Vaswani et al., 2017) memungkinkan model untuk menghitung hubungan antar elemen dalam sequence:
 
-$$\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right) V$$
+$$\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right) V \tag{6}$$
+
+Formula (6) menjadi dasar pembobotan kontribusi setiap elemen sequence berdasarkan kesesuaian query dan key.
 
 Dimana:
 - $Q$ = Query matrix
@@ -315,7 +366,11 @@ flowchart LR
     A --> F["Aligned Features"]
 ```
 
-**[Gambar 2.4 Cross-Modal Attention]**
+**[Gambar 2.5 Cross-Modal Attention]**
+
+Skema pada Gambar 2.5 menggambarkan proses penyelarasan antar representasi visual dan tekstual sehingga model dapat mempelajari pasangan informasi yang saling relevan. Mekanisme ini menjadi kunci untuk mengurangi kesenjangan semantik antara objek visual dan narasi teks.
+
+Dalam implementasi penelitian, konsep ini diturunkan ke bentuk alignment lintas modal yang lebih rinci sebagaimana dijabarkan pada BAB III. Dengan kata lain, cross-modal attention tidak hanya berfungsi sebagai teori umum, tetapi menjadi komponen inti yang menentukan kualitas fusi multimodal.
 
 ### 2.2.6 Multimodal Learning
 
@@ -344,7 +399,11 @@ flowchart TB
     Fusion --> O["Unified Representation"]
 ```
 
-**[Gambar 2.5 Paradigma Multimodal Learning]**
+**[Gambar 2.6 Paradigma Multimodal Learning]**
+
+Proses multimodal tidak berhenti pada penggabungan data, melainkan menuntut strategi fusi yang sesuai dengan karakter setiap modalitas seperti terlihat pada Gambar 2.6. Keputusan pemilihan strategi fusi akan memengaruhi seberapa efektif informasi komplementer dapat dimanfaatkan model.
+
+Konteks ini penting untuk penelitian karena data utama memadukan citra coretan dan teks refleksi yang memiliki sifat representasi berbeda. Oleh sebab itu, rancangan pada BAB III menempatkan tahap fusi sebagai komponen sentral, bukan tahap tambahan.
 
 #### B. Strategi Fusi
 
@@ -353,6 +412,10 @@ flowchart TB
 | **Early Fusion** | Gabung fitur di level awal | Interaksi antar modalitas | Feature dimension tinggi |
 | **Late Fusion** | Gabung prediksi di level akhir | Modular, fleksibel | Interaksi terbatas |
 | **Hybrid Fusion** | Kombinasi early dan late | Keseimbangan | Kompleksitas tinggi |
+
+Tabel strategi fusi menegaskan trade-off utama antara kekayaan interaksi fitur dan kompleksitas komputasi. Early fusion cenderung kaya interaksi namun mahal secara dimensi, sedangkan late fusion lebih sederhana tetapi berpotensi kehilangan relasi lintas modal yang halus.
+
+Dengan mempertimbangkan trade-off tersebut, penelitian ini mengambil arah hibrida melalui alignment dan fusion bertahap sebagaimana dirinci pada BAB III. Pendekatan itu dipilih untuk menjaga interaksi multimodal tetap kuat tanpa mengorbankan stabilitas pelatihan.
 
 ### 2.2.7 Image-Text Interaction Network (ITIN)
 
@@ -387,7 +450,11 @@ flowchart TB
     FC --> OUT
 ```
 
-**[Gambar 2.6 Arsitektur ITIN]**
+**[Gambar 2.7 Arsitektur ITIN]**
+
+Arsitektur pada Gambar 2.7 menegaskan bahwa ITIN dirancang untuk memodelkan interaksi dua modalitas secara eksplisit, bukan sekadar menumpuk fitur pada akhir jaringan. Jalur encoder, modul interaksi, dan klasifier membentuk alur komputasi yang saling terkait dari ekstraksi hingga pengambilan keputusan.
+
+Pada penelitian ini, kerangka ITIN dijadikan fondasi dan kemudian disinkronkan dengan kebutuhan domain coretan anak pada BAB III melalui penambahan fitur VA serta mekanisme klasifikasi dua cabang. Dengan demikian, teori ITIN di BAB II terhubung langsung ke implementasi model penelitian.
 
 ### 2.2.8 Valence-Arousal Regression
 
@@ -400,12 +467,20 @@ Berbeda dengan klasifikasi diskret, **regresi VA** memprediksi nilai kontinu unt
 Dua loss function yang umum digunakan:
 
 **Mean Squared Error (MSE)**:
-$$\mathcal{L}_{MSE} = \frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2$$
+$$\mathcal{L}_{MSE} = \frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2 \tag{7}$$
+
+Formula (7) berfokus pada besarnya selisih kuadrat antara prediksi dan target.
 
 **Concordance Correlation Coefficient (CCC)** (Lin, 1989):
-$$\text{CCC} = \frac{2 \rho \sigma_y \sigma_{\hat{y}}}{\sigma_y^2 + \sigma_{\hat{y}}^2 + (\mu_y - \mu_{\hat{y}})^2}$$
+$$\text{CCC} = \frac{2 \rho \sigma_y \sigma_{\hat{y}}}{\sigma_y^2 + \sigma_{\hat{y}}^2 + (\mu_y - \mu_{\hat{y}})^2} \tag{8}$$
+
+Formula (8) menekankan keselarasan pola prediksi terhadap anotasi target.
 
 CCC mengukur agreement antara prediksi dan ground truth, dengan mempertimbangkan korelasi dan bias.
+
+Kedua loss tersebut memiliki fokus evaluasi yang berbeda namun saling melengkapi. MSE menekan selisih nilai prediksi terhadap target secara langsung, sedangkan CCC memastikan pola prediksi tetap selaras dengan distribusi anotasi.
+
+Sinkron dengan BAB III, pendekatan pelatihan VA Regressor pada penelitian ini menggunakan kombinasi CCC dan MSE agar model tidak hanya akurat secara numerik, tetapi juga konsisten dalam menangkap kecenderungan emosi pada data teks.
 
 ---
 
@@ -435,7 +510,7 @@ flowchart TB
     
     subgraph Output ["Output"]
         O1["Klasifikasi Emosi"]
-        O2["VA Values"]
+        O2["Skor Keyakinan"]
     end
     
     Input --> Theory
@@ -443,7 +518,11 @@ flowchart TB
     Method --> Output
 ```
 
-**[Gambar 2.7 Kerangka Pemikiran Penelitian]**
+**[Gambar 2.8 Kerangka Pemikiran Penelitian]**
+
+Kerangka pada Gambar 2.8 merangkum alur logis dari permasalahan hingga luaran penelitian dengan menempatkan landasan teori sebagai penghubung antara input data dan metode yang diusulkan. Susunan ini menunjukkan bahwa keputusan metodologis tidak berdiri sendiri, tetapi diturunkan dari tinjauan pustaka dan teori yang relevan.
+
+Relasi antarkomponen dalam kerangka ini disusun agar konsisten dengan BAB III, khususnya pada integrasi ITIN, mekanisme fusi lintas modal, serta pemanfaatan fitur VA sebagai penguat keputusan klasifikasi. Oleh karena itu, kerangka pemikiran berfungsi sebagai jembatan konseptual menuju implementasi eksperimen.
 
 ---
 
@@ -510,3 +589,4 @@ Zadeh, A., Chen, M., Poria, S., Cambria, E., & Morency, L. P. (2017). Tensor fus
 ---
 
 **[Halaman selanjutnya: BAB 3 - Metodologi Penelitian]**
+

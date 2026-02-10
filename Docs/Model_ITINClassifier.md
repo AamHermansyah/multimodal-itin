@@ -64,7 +64,7 @@ flowchart TB
         CAT_B --> FC_B["FC Branch B<br/>2112→64→C"]
         FC_B --> LOGITS_B["Logits B"]
         
-        LOGITS_A --> WEIGHTED["0.5×A + 0.5×B"]
+        LOGITS_A --> WEIGHTED["0.7×A + 0.3×B"]
         LOGITS_B --> WEIGHTED
         WEIGHTED --> OUTPUT[/"🏷️ Emotion Class"/]
     end
@@ -275,8 +275,8 @@ class ITINConfig:
     num_classes: int = 2         # Happiness/Sadness
     freeze_bert: bool = True     # Freeze BERT weights
     dropout: float = 0.1         # Dropout rate
-    w_img_branch: float = 0.5    # Image branch weight
-    w_txt_branch: float = 0.5    # Text branch weight
+    w_img_branch: float = 0.7    # Image branch weight
+    w_txt_branch: float = 0.3    # Text branch weight
     use_va: bool = False         # Use VA features
     va_dim: int = 2              # VA input dimension
     va_proj_dim: int = 64        # VA projection dimension
@@ -312,7 +312,7 @@ sequenceDiagram
 
     Classifier->>Classifier: Branch A: [fused, img_ctx, va]
     Classifier->>Classifier: Branch B: [fused, txt_ctx, va]
-    Classifier->>Classifier: 0.5×A + 0.5×B
+    Classifier->>Classifier: 0.7×A + 0.3×B
     Classifier-->>Input: logits [B, C]
 ```
 

@@ -7,7 +7,7 @@ Modul ini menjalankan prediksi emosi untuk gambar dan teks baru menggunakan mode
 ## 📋 Deskripsi
 
 Script `predict.py` mengintegrasikan semua komponen untuk melakukan inferensi:
-1. Load gambar dan ekstrak global features
+1. Load gambar dan ekstrak **region features** (ink-bbox, disimpan sebagai `.npz`)
 2. Load teks dan prediksi VA values
 3. Jalankan ITIN classifier untuk prediksi emosi
 
@@ -29,9 +29,9 @@ flowchart TB
     end
 
     subgraph ProcessImage ["🖼️ Process Image"]
-        IMG_DIR --> CHECK{"NPZ exists?"}
-        CHECK -->|No| GEN["Generate NPZ<br/>(extract features)"]
-        CHECK -->|Yes| LOAD["Load NPZ"]
+        IMG_DIR --> CHECK{".npz exists in Bottom/?"}
+        CHECK -->|No| GEN["Generate .npz<br/>(extract features)"]
+        CHECK -->|Yes| LOAD["Load .npz"]
         GEN --> NPZ["Region Features<br/>[K, D]"]
         LOAD --> NPZ
         
@@ -94,21 +94,21 @@ sequenceDiagram
     Note over Script: Load Models
     Script->>ITIN: Load itin_best.pt
     Script->>VA: Load va_regressor/
-    Script->>Global: Load ResNet50
+    Script->>Global: Load ResNet backbone (resnet50/resnet18)
 
     Note over Script: Setup Folders
-    Script->>Script: Create Predict/Images, Texts, NPZ
+    Script->>Script: Create Predict/Images, Texts, Bottom
 
     loop For each sample
         Note over Script: Process Image
         Script->>Script: Load image
-        Script->>Script: Check if NPZ exists
-        alt NPZ not exists
+        Script->>Script: Check if .npz exists in Bottom/
+        alt .npz not exists
             Script->>Global: Extract features
             Global-->>Script: [K, D] features
-            Script->>Script: Save to NPZ
+            Script->>Script: Save to Bottom/*.npz
         end
-        Script->>Script: Load NPZ
+        Script->>Script: Load Bottom/*.npz
 
         Note over Script: Process Text
         Script->>Script: Load .txt file
@@ -147,26 +147,30 @@ graph TB
         Q4["High Valence<br/>Low Arousal<br/>😌 Calm, Content"]
     end
 
-    subgraph Labels ["8 Labels"]
-        L1["1: Low-V, Low-A"]
-        L2["2: Low-V, Mid-A"]
-        L3["3: Low-V, High-A"]
-        L4["4: Mid-V, Low-A"]
-        L5["5: Mid-V, High-A"]
-        L6["6: High-V, Low-A"]
-        L7["7: High-V, Mid-A"]
-        L8["8: High-V, High-A"]
+    subgraph Labels ["8 Labels (Output)"]
+        L1["Excited"]
+        L2["Happy"]
+        L3["Relaxed"]
+        L4["Calm"]
+        L5["Tense"]
+        L6["Sad"]
+        L7["Depressed"]
+        L8["Angry"]
     end
 ```
 
 **Mapping Logic:**
 ```python
 def level(z):
-    if z < -0.5:   return "Low"
-    elif z > 0.5:  return "High"
-    else:          return "Mid"
+    if z >= 0.5:   return "high"
+    elif z <= -0.5:return "low"
+    else:          return "mid"
 
-label = f"{level(z_valence)}-V, {level(z_arousal)}-A"
+# z-score mode (default jika mean/std tersedia), fallback ke quantile q33/q66
+# kombinasi level -> label:
+# high-high: Excited, high-mid: Happy, high-low: Relaxed
+# mid-low: Calm, low-high: Tense, low-mid: Sad
+# low-low: Depressed, mid-high: Angry
 ```
 
 ---
@@ -202,14 +206,14 @@ flowchart LR
 
 | Parameter | Default | Deskripsi |
 |-----------|---------|-----------|
-| `--checkpoint` | auto | Path ke model checkpoint |
+| `--checkpoint` | `./Dataset/Checkpoints/itin_best.pt` | Path ke model checkpoint |
 | `--viz` | False | Simpan visualisasi |
-| `--viz_dir` | Predict/Visuals | Output directory |
+| `--viz_dir` | `./Dataset/Predict/Visuals` | Output directory |
 | `--viz_samples` | 12 | Max samples to visualize |
-| `--va_model_dir` | va_regressor/ | Path VA regressor |
-| `--va_stats` | va_summary.json | VA normalization stats |
-| `--global_backbone` | resnet50 | Backbone untuk features |
-| `--k` | 1 | Jumlah region |
+| `--va_model_dir` | `./Dataset/Checkpoints/va_regressor` | Path VA regressor |
+| `--va_stats` | `./Dataset/VA/va_summary.json` | VA statistics untuk mapping |
+| `--backbone` | resnet50 | Backbone region features (alias: `--global_backbone`, `--region_backbone`) |
+| `--k` | 36 | Jumlah region |
 
 ---
 
@@ -222,8 +226,8 @@ python predict.py \
     --viz_dir "./Dataset/Predict/Visuals" \
     --va_model_dir "./Dataset/Checkpoints/va_regressor" \
     --va_stats "./Dataset/VA/va_summary.json" \
-    --global_backbone resnet50 \
-    --k 1
+    --backbone resnet50 \
+    --k 36
 ```
 
 ---
@@ -240,7 +244,7 @@ Dataset/Predict/
 │   ├── sample1.txt     # Harus match dengan nama image
 │   ├── sample2.txt
 │   └── ...
-├── NPZ/                 # Auto-generated
+├── Bottom/              # Auto-generated (.npz)
 │   ├── sample1.npz
 │   └── ...
 └── Visuals/             # Output visualizations
@@ -259,7 +263,7 @@ Sample: sample1
   Image: sample1.jpg
   Text:  "A child drawing of a sunny day with flowers..."
   VA:    valence=0.72, arousal=0.35
-  VA Label: High-V, Mid-A
+  VA Label: Happy
   
   Prediction: Happiness (confidence: 87.3%)
 ================================================================================

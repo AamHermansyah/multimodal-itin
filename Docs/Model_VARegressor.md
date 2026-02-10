@@ -63,7 +63,7 @@ flowchart LR
     subgraph Data ["📚 Data Preparation"]
         A[("EmoBank<br/>Dataset")] --> B["Load & Split<br/>train/dev/test"]
         B --> C["Tokenize<br/>(max_len=128)"]
-        C --> D["Normalize Labels<br/>(0-1 range)"]
+        C --> D["Normalize Labels (Opsional)<br/>(aktif jika --normalize_labels)"]
     end
 
     subgraph Training ["🏋️ Training Loop"]
@@ -142,9 +142,9 @@ CCC = (2 × ρ × σ_pred × σ_target) / (σ²_pred + σ²_target + (μ_pred - 
 | `--epochs` | 5 | Jumlah epoch training |
 | `--batch_size` | 16 | Batch size |
 | `--lr` | 2e-5 | Learning rate |
-| `--weight_decay` | 0.01 | Weight decay (L2 regularization) |
+| `AdamW weight_decay` | 0.01 | Nilai default optimizer AdamW (implicit, tidak diekspos sebagai argumen CLI) |
 | `--max_len` | 128 | Panjang maksimum token |
-| `--loss_type` | mse | Loss: mse/ccc/ccc_mse |
+| `--loss_type` | ccc_mse | Loss: mse/ccc/ccc_mse |
 | `--ccc_weight` | 0.5 | Bobot CCC dalam combined loss |
 | `--base_model` | roberta-base | Pretrained model |
 
@@ -174,12 +174,13 @@ python train_va_regressor.py \
 Dataset/Checkpoints/va_regressor/
 ├── pytorch_model.bin       # Model weights
 ├── config.json            # Model config
-├── tokenizer/             # Tokenizer files
+├── tokenizer files        # tokenizer.json, tokenizer_config.json, dst
+├── metrics.json           # Best epoch + best validation metrics
 ├── label_scale.json       # Normalization params
 ├── training_history.json  # Training metrics
-├── training_curves.png    # Loss/metric plots
-├── pred_vs_true_valence.png
-└── pred_vs_true_arousal.png
+├── va_training_curves.png # Loss/metric plots
+├── va_pred_vs_true_valence.png
+└── va_pred_vs_true_arousal.png
 ```
 
 ---

@@ -80,12 +80,12 @@ flowchart TB
         VA_PROJ --> CONCAT_B
         
         CONCAT_A --> FC_IMG["FC Branch A<br/>(Image)"]
-        FC_IMG --> LOGITS_A["Logits A<br/>w=0.5"]
+        FC_IMG --> LOGITS_A["Logits A<br/>w=0.7"]
         
         FUSED_TXT --> CONCAT_B["Concat"]
         TXT_CTX --> CONCAT_B
         CONCAT_B --> FC_TXT["FC Branch B<br/>(Text)"]
-        FC_TXT --> LOGITS_B["Logits B<br/>w=0.5"]
+        FC_TXT --> LOGITS_B["Logits B<br/>w=0.3"]
         
         LOGITS_A --> WEIGHTED["Weighted Sum"]
         LOGITS_B --> WEIGHTED
@@ -107,8 +107,8 @@ flowchart TB
 ```mermaid
 flowchart LR
     subgraph Stage1 ["Stage 1: Feature Extraction"]
-        A1[("Dataset/<br/>Images/Train/<br/>Images/Test")] --> B1["extract_regions.py<br/>(ink-bbox + ResNet)"]
-        B1 --> C1[("Bottom/<br/>Train/*.npz<br/>Test/*.npz")]
+        A1[("Dataset/<br/>Images/train/<br/>Images/test")] --> B1["extract_regions.py<br/>(ink-bbox + ResNet)"]
+        B1 --> C1[("Bottom/<br/>Images/train/*.npz<br/>Images/test/*.npz")]
     end
 
     subgraph Stage2 ["Stage 2: VA Regressor"]
@@ -214,13 +214,13 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    subgraph BranchA ["Branch A (w=0.5)"]
+    subgraph BranchA ["Branch A (w=0.7)"]
         A1["Fused + ImgCtx + VA"] --> B1["FC → Logits"]
     end
-    subgraph BranchB ["Branch B (w=0.5)"]
+    subgraph BranchB ["Branch B (w=0.3)"]
         A2["Fused + TxtCtx + VA"] --> B2["FC → Logits"]
     end
-    B1 --> C["0.5×A + 0.5×B"]
+    B1 --> C["0.7×A + 0.3×B"]
     B2 --> C
     C --> D[/"Emotion Class"/]
 
@@ -236,16 +236,16 @@ flowchart LR
 ```
 Dataset/
 ├── Images/
-│   ├── Train/
+│   ├── train/
 │   │   ├── Happiness/
 │   │   └── Sadness/
-│   └── Test/
+│   └── test/
 ├── Texts/
 │   ├── Emotion_Train.csv
 │   └── Emotion_Test.csv
 ├── Bottom/
-│   ├── Train/*.npz
-│   └── Test/*.npz
+│   ├── Images/train/*.npz
+│   └── Images/test/*.npz
 ├── VA/
 │   ├── va_train.csv
 │   ├── va_test.csv
@@ -267,8 +267,8 @@ Dataset/
 | `img_dim` | 2048 | Dimensi fitur ResNet50 |
 | `embed_size` | 1024 | Dimensi shared embedding |
 | `hidden_dim` | 1024 | Hidden size BiGRU |
-| `w_img_branch` | 0.5 | Bobot branch image |
-| `w_txt_branch` | 0.5 | Bobot branch text |
+| `w_img_branch` | 0.7 | Bobot branch image |
+| `w_txt_branch` | 0.3 | Bobot branch text |
 | `va_proj_dim` | 64 | Dimensi proyeksi VA |
 
 ---

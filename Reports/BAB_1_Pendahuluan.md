@@ -21,6 +21,8 @@ Selain pendekatan multimodal, representasi emosi juga dapat diperkaya dengan men
 
 Berdasarkan uraian di atas, penelitian ini mengusulkan pengembangan sistem klasifikasi emosi berbasis gambar coretan anak dengan pendekatan multimodal menggunakan arsitektur ITIN yang diperkaya dengan fitur Valence-Arousal. Kebaruan penelitian ini terletak pada integrasi tiga sumber informasi: (1) fitur visual dari gambar, (2) fitur tekstual dari teks refleksi anak, dan (3) fitur afektif dari nilai Valence-Arousal. Pendekatan ini diharapkan dapat mengatasi keterbatasan penelitian sebelumnya yang hanya menggunakan pendekatan unimodal dengan label emosi diskret.
 
+Sesuai dengan rancangan pada BAB II dan BAB III, keluaran utama sistem tetap berupa klasifikasi emosi diskret (kelas *happy* dan *sad*). Nilai Valence-Arousal digunakan sebagai fitur pengayaan kontinu untuk memperkuat representasi emosi, bukan sebagai pengganti target klasifikasi utama.
+
 ---
 
 ## 1.2 Rumusan Masalah
@@ -31,7 +33,7 @@ Berdasarkan latar belakang yang telah diuraikan, rumusan masalah dalam penelitia
 
 2. Apakah integrasi fitur Valence-Arousal dapat meningkatkan akurasi klasifikasi emosi dibandingkan dengan pendekatan yang hanya menggunakan fitur visual dan tekstual?
 
-3. Bagaimana performa sistem yang dikembangkan dibandingkan dengan baseline yang menggunakan pendekatan unimodal atau tanpa fitur Valence-Arousal?
+3. Bagaimana performa sistem yang dikembangkan dibandingkan dengan baseline ITIN tanpa fitur Valence-Arousal?
 
 ---
 
@@ -39,7 +41,7 @@ Berdasarkan latar belakang yang telah diuraikan, rumusan masalah dalam penelitia
 
 Tujuan penelitian ini adalah:
 
-1. **Tujuan Umum**: Mengembangkan sistem klasifikasi emosi berbasis gambar coretan anak dengan pendekatan multimodal yang mengintegrasikan fitur Valence-Arousal.
+1. **Tujuan Umum**: Mengembangkan sistem klasifikasi emosi diskret berbasis gambar coretan anak dengan pendekatan multimodal yang mengintegrasikan fitur Valence-Arousal sebagai pengayaan kontinu.
 
 2. **Tujuan Khusus**:
    - Mengimplementasikan arsitektur ITIN (Image-Text Interaction Network) untuk fusi informasi visual dan tekstual dari gambar coretan anak.

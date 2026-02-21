@@ -32,9 +32,19 @@ Penelitian klasifikasi emosi pada gambar dan coretan anak telah berkembang dari 
 | 5 | **Çiftçi et al.** | **2021** | **KIDO (10.860)** | **Visual** | **CNN (ResNet)** | **Happy/Sad** | **~75%** | **Hanya unimodal, label diskret** |
 | 6 | Yildirim & Sürer | 2022 | KIDO | Visual | Vision Transformer | Happy/Sad | ~78% | Tidak multi modal, tanpa VA |
 
-**Analisis:** Penelitian-penelitian di atas menunjukkan tren peningkatan akurasi seiring dengan berkembangnya arsitektur *deep learning*. Namun, semua penelitian tersebut memiliki kesamaan keterbatasan: (1) hanya menggunakan **modalitas tunggal** (visual), dan (2) hanya menggunakan **label emosi diskret** tanpa mempertimbangkan dimensi emosi kontinu. Çiftçi et al. (2021) merupakan referensi utama karena menggunakan dataset KIDO yang sama dengan penelitian ini, namun pendekatan mereka belum memanfaatkan informasi tekstual (teks refleksi anak) yang tersedia dalam dataset.
+Perkembangan penelitian di domain klasifikasi emosi pada gambar dan coretan anak dimulai dari pendekatan analisis manual oleh Koppitz (1968), yang menjadi pionir dalam menginterpretasikan kondisi emosional anak melalui gambar coretan. Meskipun menjadi landasan penting dalam psikologi klinis, pendekatan ini bersifat subjektif karena bergantung sepenuhnya pada penilaian ahli, tidak otomatis, dan tidak dapat direplikasi secara konsisten pada skala besar.
 
-Jika ditinjau dari kebutuhan sistem pada penelitian ini, tabel tersebut menegaskan bahwa ruang peningkatan tidak hanya berada pada pemilihan backbone visual, tetapi juga pada perluasan sumber informasi emosi. Argumentasi ini selaras dengan rancangan pada BAB III yang menggabungkan citra, teks refleksi, dan fitur afektif kontinu.
+Xu et al. (2015) memperkenalkan pendekatan *deep learning* menggunakan arsitektur AlexNet dan VGGNet pada dataset WikiArt untuk klasifikasi 8 kelas emosi dari karya seni, dan memperoleh akurasi sekitar 60%. Penelitian ini menunjukkan potensi CNN dalam mengenali emosi dari gambar, namun dataset yang digunakan adalah karya seni dewasa yang memiliki karakteristik visual sangat berbeda dari coretan anak, sehingga transferabilitas hasilnya ke domain anak-anak masih dipertanyakan.
+
+Acosta (2017) mengembangkan sistem klasifikasi emosi Happy/Sad pada gambar coretan anak menggunakan kombinasi CNN dan SVM, dan mencapai akurasi sekitar 70%. Meskipun domain yang diteliti sudah relevan dengan penelitian ini, keterbatasan utamanya terletak pada ukuran dataset yang kecil, yang membatasi kemampuan generalisasi model terhadap variasi gaya menggambar anak yang sangat beragam.
+
+Sauter et al. (2020) mengusulkan dataset ArtEmis yang menggabungkan informasi visual dan tekstual untuk klasifikasi 8 kelas emosi pada gambar seni, dengan akurasi sekitar 65%. Penelitian ini menjadi salah satu upaya awal dalam mengadopsi pendekatan multimodal untuk pengenalan emosi dari gambar. Namun, dataset ArtEmis terdiri dari gambar seni dewasa, bukan coretan anak, dan arsitektur yang digunakan (CNN standar) belum mengeksplorasi mekanisme interaksi lintas modal secara mendalam.
+
+Çiftçi et al. (2021) memberikan kontribusi signifikan melalui pengembangan dataset KIDO yang berisi 10.860 gambar coretan dari 5.430 siswa, serta menerapkan CNN berbasis ResNet untuk klasifikasi biner (Happy/Sad) dengan akurasi sekitar 75%. Penelitian ini menjadi referensi utama karena menggunakan dataset yang sama dengan penelitian ini. Namun, pendekatan Çiftçi et al. memiliki dua keterbatasan mendasar: hanya menggunakan modalitas visual tunggal tanpa memanfaatkan teks refleksi anak yang tersedia dalam dataset, dan hanya menggunakan label emosi diskret tanpa mempertimbangkan dimensi emosi kontinu.
+
+Yildirim dan Sürer (2022) meningkatkan performa klasifikasi pada dataset KIDO menjadi sekitar 78% dengan mengadopsi arsitektur Vision Transformer (ViT) yang lebih modern. Peningkatan ini mengonfirmasi bahwa pemilihan backbone visual mempengaruhi performa klasifikasi. Meskipun demikian, penelitian ini masih menggunakan pendekatan unimodal tanpa memanfaatkan informasi tekstual atau fitur afektif kontinu seperti Valence-Arousal, sehingga potensi peningkatan melalui pendekatan multimodal belum dieksplorasi.
+
+Secara keseluruhan, tabel tersebut menegaskan bahwa ruang peningkatan tidak hanya berada pada pemilihan backbone visual, tetapi juga pada perluasan sumber informasi emosi. Argumentasi ini selaras dengan rancangan pada BAB III yang menggabungkan citra, teks refleksi, dan fitur afektif kontinu.
 
 #### B. SOTA: Pembelajaran Multimodal untuk Pengenalan Emosi
 
@@ -49,15 +59,19 @@ Pendekatan multimodal telah menunjukkan keunggulan dibandingkan pendekatan unimo
 | 5 | **Shen et al.** | **2021** | **Visual + Teks** | **ITIN (Cross-Modal Attention + Gated Fusion)** | **Flickr30K, COCO** | **Image-Text Matching** | **R@1 ~75%** |
 | 6 | Xu et al. | 2023 | Visual + Teks | CLIP-based Fusion | AffectNet | Emosi 7 kelas | Acc ~67% |
 
-**Analisis:** Dari tabel di atas, arsitektur **ITIN (Shen et al., 2021)** dipilih sebagai fondasi penelitian ini karena beberapa keunggulan:
+Dalam domain pembelajaran multimodal untuk pengenalan emosi, Zadeh et al. (2017) mengusulkan Tensor Fusion Network yang menggabungkan tiga modalitas sekaligus, yaitu teks, audio, dan visual, untuk analisis sentimen pada dataset CMU-MOSI dan memperoleh F1-score sekitar 76%. Pendekatan tensor fusion mampu menangkap interaksi antar modalitas secara eksplisit, namun kompleksitas komputasinya meningkat secara eksponensial seiring bertambahnya jumlah modalitas, serta mekanisme fusi yang digunakan hanya beroperasi pada satu tahap penyelarasan saja.
 
-1. **Two-stage alignment**: ITIN melakukan penyelarasan dua tahap (first alignment dan second alignment) antarmodalitas, yang memungkinkan penangkapan interaksi yang lebih dalam dibandingkan single-stage attention (Zadeh et al., 2017).
-2. **Adaptive gating**: Mekanisme gating pada ITIN memungkinkan model untuk secara selektif memfilter informasi yang tidak relevan, berbeda dengan pendekatan simple concatenation (Kiela et al., 2019).
-3. **Dual-branch classification**: Arsitektur dual-branch memungkinkan kontribusi seimbang dari kedua modalitas, yang lebih fleksibel dibandingkan arsitektur single-branch.
+Kiela et al. (2019) memperkenalkan MMBT (*Multimodal Bitransformer*) yang mengkombinasikan informasi visual dan tekstual untuk tugas klasifikasi pada dataset Hateful Memes dengan AUC sekitar 73%. Arsitektur ini memanfaatkan representasi pre-trained dari kedua modalitas, namun pendekatan fusi yang digunakan masih berbasis *simple concatenation* tanpa mekanisme seleksi informasi yang adaptif, sehingga noise dari salah satu modalitas dapat menurunkan kualitas representasi gabungan.
 
-Namun, arsitektur ITIN belum pernah diaplikasikan untuk klasifikasi emosi pada gambar coretan anak, dan belum mengintegrasikan fitur afektif seperti Valence-Arousal.
+Tsai et al. (2019) mengembangkan Multimodal Transformer yang menggabungkan teks, audio, dan visual untuk klasifikasi emosi 6 kelas pada dataset CMU-MOSEI dan mencapai akurasi sekitar 82%. Penggunaan mekanisme *cross-modal attention* pada arsitektur ini memungkinkan penangkapan ketergantungan antar modalitas secara lebih halus. Meskipun demikian, arsitektur tersebut dirancang untuk data temporal (video dan ucapan) dan belum dioptimalkan untuk interaksi antara gambar statis dan teks pendek seperti yang ditemukan pada domain coretan anak.
 
-Dari perspektif metodologis, tabel ini menempatkan ITIN sebagai fondasi yang relevan tetapi belum final untuk domain penelitian ini. Penyesuaian arsitektur kemudian dilakukan pada BAB III melalui integrasi fitur VA dan pengaturan klasifikasi multimodal berbasis dua cabang.
+Gandhi et al. (2022) menyajikan survei komprehensif mengenai berbagai metode multimodal untuk analisis sentimen, yang mencakup pendekatan *early fusion*, *late fusion*, dan *hybrid fusion*. Survei ini memberikan gambaran luas mengenai lanskap penelitian di bidang multimodal, namun tidak mengusulkan arsitektur spesifik yang dapat langsung diadopsi untuk domain klasifikasi emosi pada coretan anak.
+
+Shen et al. (2021) mengusulkan arsitektur ITIN (*Image-Text Interaction Network*) yang menggunakan mekanisme *cross-modal attention* dua tahap (*first alignment* dan *second alignment*) serta *adaptive gating* untuk menyelaraskan informasi visual dan tekstual, dan memperoleh R@1 sekitar 75% pada dataset Flickr30K dan COCO. Keunggulan ITIN terletak pada penyelarasan bertingkat yang memungkinkan penangkapan interaksi lintas modal yang lebih dalam dibandingkan pendekatan satu tahap, serta mekanisme gating yang secara selektif memfilter informasi yang tidak relevan. Arsitektur dual-branch pada ITIN juga memungkinkan kontribusi seimbang dari kedua modalitas hingga tahap klasifikasi akhir. Namun, ITIN belum pernah diaplikasikan untuk klasifikasi emosi pada gambar coretan anak, dan belum mengintegrasikan fitur afektif seperti Valence-Arousal.
+
+Xu et al. (2023) mengadopsi pendekatan berbasis CLIP untuk fusi visual dan tekstual pada klasifikasi emosi 7 kelas menggunakan dataset AffectNet dan mencapai akurasi sekitar 67%. Meskipun CLIP menyediakan representasi multimodal yang kuat berkat pre-training skala besar, performa pada klasifikasi emosi masih terbatas karena CLIP tidak secara khusus dioptimalkan untuk tugas *fine-grained emotion recognition*.
+
+Dari perspektif metodologis, analisis terhadap penelitian-penelitian di atas menempatkan ITIN sebagai fondasi yang paling relevan untuk penelitian ini, dengan catatan bahwa diperlukan penyesuaian arsitektur untuk mengakomodasi integrasi fitur VA dan pengaturan klasifikasi multimodal berbasis dua cabang sebagaimana diuraikan pada BAB III.
 
 #### C. SOTA: Pendekatan Valence-Arousal dalam Affective Computing
 
@@ -72,9 +86,19 @@ Pendekatan emosi dimensional berbasis Valence-Arousal telah banyak digunakan dal
 | 5 | Deng et al. | 2021 | Wajah (gambar) | ResNet + VA head | AffectNet | CCC + CE | Acc ~63%, CCC ~0.60 |
 | 6 | Savchenko | 2022 | Wajah (gambar) | EfficientNet + VA | AffectNet | CCC + MSE | CCC ~0.65 |
 
-**Analisis:** Penelitian terdahulu mengenai Valence-Arousal umumnya fokus pada satu domain saja (teks saja atau wajah saja) dan belum pernah diintegrasikan ke dalam arsitektur multimodal image-text untuk klasifikasi emosi pada gambar coretan anak. Buechel dan Hahn (2017) menggunakan pendekatan *regression* pada teks dengan loss MSE, sedangkan penelitian-penelitian selanjutnya mulai mengadopsi **CCC loss** (Lin, 1989) yang lebih sesuai untuk mengukur agreement antara prediksi dan ground truth. Penelitian ini mengadopsi kombinasi **CCC + MSE** (Acheampong et al., 2021) sebagai loss function untuk VA Regressor karena telah menunjukkan performa yang lebih baik.
+Pendekatan Valence-Arousal dalam *affective computing* berakar pada teori Circumplex Model yang diusulkan oleh Russell (1980). Model ini merepresentasikan emosi dalam ruang dua dimensi kontinu, di mana Valence menggambarkan polaritas emosi (positif–negatif) dan Arousal menggambarkan intensitas aktivasi emosional (tinggi–rendah). Meskipun menjadi fondasi teoretis yang sangat berpengaruh, model ini awalnya dikembangkan melalui anotasi manual dalam konteks psikologi eksperimental dan belum dilengkapi dengan mekanisme komputasi otomatis.
 
-Pola perkembangan tersebut menunjukkan bahwa kualitas model VA bergantung pada keseimbangan antara ketepatan numerik dan kesesuaian pola prediksi. Oleh karena itu, skema pelatihan VA Regressor yang dirumuskan pada BAB III mempertahankan kombinasi CCC dan MSE sebagai komponen optimasi utama.
+Buechel dan Hahn (2017) mengoperasionalkan model dimensional ini dalam domain komputasi melalui pengembangan dataset EmoBank, yang menyediakan anotasi Valence dan Arousal untuk korpus teks berbahasa Inggris. Dengan menggunakan arsitektur BiLSTM sebagai model regresi dan MSE sebagai fungsi loss, mereka memperoleh CCC sekitar 0.70 untuk prediksi Valence. Kontribusi utama penelitian ini adalah penyediaan benchmark dataset yang memungkinkan pelatihan model prediksi VA berbasis teks. Namun, penggunaan MSE sebagai satu-satunya fungsi loss memiliki keterbatasan karena MSE hanya mengukur jarak numerik tanpa memperhitungkan kecocokan pola distribusi antara prediksi dan ground truth.
+
+Ringeval et al. (2019) mengusulkan pendekatan prediksi VA menggunakan LSTM dengan mekanisme attention pada data multimodal (audio dan video) dalam konteks AVEC Challenge, dan memperoleh CCC sekitar 0.58. Penelitian ini menunjukkan bahwa prediksi VA pada data temporal memerlukan pemodelan dinamika temporal yang kompleks. Keterbatasan utamanya terletak pada performa CCC yang masih relatif rendah, terutama pada dimensi Arousal, yang mengindikasikan bahwa arsitektur berbasis LSTM belum sepenuhnya mampu menangkap variasi intensitas emosional secara akurat.
+
+Acheampong et al. (2021) menunjukkan peningkatan yang signifikan dengan menggunakan arsitektur Transformer dikombinasikan dengan BiLSTM pada dataset EmoBank dan AffText, serta mengadopsi kombinasi CCC dan MSE sebagai fungsi loss, dan berhasil mencapai CCC sekitar 0.74. Penggunaan kombinasi CCC + MSE terbukti lebih efektif dibandingkan MSE saja karena CCC secara eksplisit mengukur *agreement* antara distribusi prediksi dan ground truth, bukan sekadar jarak numerik. Penelitian ini menjadi dasar pemilihan fungsi loss pada VA Regressor dalam penelitian ini.
+
+Deng et al. (2021) mengaplikasikan pendekatan VA pada domain pengenalan ekspresi wajah menggunakan ResNet dengan VA head pada dataset AffectNet, dan memperoleh akurasi klasifikasi sekitar 63% dengan CCC sekitar 0.60. Pendekatan ini menunjukkan bahwa fitur VA dapat diintegrasikan sebagai auxiliary task bersamaan dengan klasifikasi emosi diskret. Namun, performa CCC yang terbatas dan domain yang berfokus pada wajah menunjukkan bahwa pendekatan tersebut tidak dapat langsung ditransfer ke domain coretan anak yang memiliki karakteristik visual yang jauh berbeda.
+
+Savchenko (2022) meningkatkan performa prediksi VA pada domain wajah dengan menggunakan arsitektur EfficientNet dan kombinasi CCC + MSE loss pada dataset AffectNet, mencapai CCC sekitar 0.65. Meskipun terdapat peningkatan dibandingkan Deng et al. (2021), pendekatan ini masih terbatas pada modalitas visual tunggal dan domain ekspresi wajah, tanpa memanfaatkan informasi tekstual atau konteks semantik yang dapat memperkaya prediksi emosi.
+
+Pola perkembangan yang ditunjukkan oleh penelitian-penelitian di atas mengonfirmasi bahwa kualitas model VA bergantung pada keseimbangan antara ketepatan numerik dan kesesuaian pola prediksi. Selain itu, belum ada penelitian yang mengintegrasikan fitur VA yang diprediksi dari teks ke dalam arsitektur multimodal image-text untuk klasifikasi emosi pada gambar coretan anak. Oleh karena itu, skema pelatihan VA Regressor yang dirumuskan pada BAB III mempertahankan kombinasi CCC dan MSE sebagai komponen optimasi utama, dengan penyesuaian pada domain coretan anak.
 
 #### D. Tabel Perbandingan Komprehensif SOTA
 
@@ -158,10 +182,11 @@ Penelitian ini mengisi kesenjangan tersebut dengan mengusulkan **integrasi fitur
 
 #### A. Definisi Emosi
 
-Emosi adalah respons kompleks yang melibatkan komponen fisiologis, kognitif, dan perilaku terhadap stimulus tertentu (Scherer, 2005). Dalam konteks *affective computing*, emosi dapat direpresentasikan dalam dua pendekatan utama:
+Emosi merupakan respons kompleks yang melibatkan komponen fisiologis, kognitif, dan perilaku terhadap stimulus tertentu (Scherer, 2005). Dalam bidang psikologi, emosi dipahami sebagai kondisi afektif yang muncul secara spontan sebagai reaksi terhadap pengalaman internal maupun eksternal, dan dapat memengaruhi persepsi, pengambilan keputusan, serta interaksi sosial individu. Pada anak-anak, emosi sering kali diekspresikan melalui media nonverbal seperti gambar coretan, yang menjadikannya sumber informasi penting untuk memahami kondisi psikologis anak.
 
-1. **Model Kategoris (Discrete)**: Emosi dikelompokkan ke dalam kategori diskret seperti *happy*, *sad*, *angry*, *fear*, dll. (Ekman, 1992).
-2. **Model Dimensional (Continuous)**: Emosi direpresentasikan dalam ruang kontinu dengan dimensi-dimensi tertentu (Russell, 1980).
+Dalam konteks *affective computing*, terdapat dua pendekatan utama untuk merepresentasikan emosi secara komputasional. Pendekatan pertama adalah model kategoris (*discrete*), yang mengelompokkan emosi ke dalam kategori-kategori diskret seperti *happy*, *sad*, *angry*, *fear*, *surprise*, dan *disgust* sebagaimana diusulkan oleh Ekman (1992). Model ini memiliki keunggulan dalam kesederhanaan interpretasi dan kemudahan anotasi, namun tidak mampu menangkap gradasi atau nuansa emosi yang berada di antara dua kategori, serta mengabaikan fakta bahwa emosi manusia bersifat spektrum kontinu.
+
+Pendekatan kedua adalah model dimensional (*continuous*), yang merepresentasikan emosi dalam ruang kontinu dengan dimensi-dimensi tertentu. Model dimensional yang paling berpengaruh adalah Circumplex Model of Affect yang diusulkan oleh Russell (1980), yang menempatkan emosi pada dua sumbu utama yaitu Valence (positif–negatif) dan Arousal (aktif–tenang). Keunggulan model dimensional terletak pada kemampuannya menangkap variasi emosi yang lebih halus dan transisi antar kondisi emosional secara kontinu. Penelitian ini mengadopsi kedua pendekatan secara komplementer, di mana klasifikasi utama menggunakan label diskret (Happiness dan Sadness) namun diperkaya dengan fitur dimensional Valence-Arousal untuk memberikan representasi emosi yang lebih kaya dan informatif.
 
 #### B. Circumplex Model of Affect
 
@@ -214,11 +239,7 @@ Dalam pelaksanaannya, tabel ini perlu dibaca bersama konteks multimodal karena m
 
 #### B. Tantangan dalam Analisis Otomatis
 
-Analisis otomatis gambar coretan anak menghadapi beberapa tantangan:
-
-1. **Variasi tinggi**: Gaya menggambar sangat bervariasi antar individu dan usia.
-2. **Abstraksi**: Gambar anak seringkali abstrak dan tidak merepresentasikan objek nyata.
-3. **Konteks**: Makna gambar seringkali bergantung pada konteks dan penjelasan anak.
+Analisis otomatis gambar coretan anak menghadapi sejumlah tantangan yang membedakannya dari domain pengenalan gambar konvensional. Tantangan utama adalah tingginya variasi gaya menggambar antar individu dan kelompok usia (Lowenfeld & Brittain, 1987), di mana anak yang lebih muda cenderung menghasilkan coretan yang lebih sederhana dan tidak terstruktur dibandingkan anak yang lebih tua, sehingga model harus mampu menangani spektrum kompleksitas visual yang sangat lebar. Selain itu, gambar coretan anak seringkali bersifat abstrak dan tidak merepresentasikan objek nyata secara literal (Thomas & Silk, 1990), berbeda dengan dataset gambar umum seperti ImageNet (Deng et al., 2009) yang memuat objek-objek dengan bentuk yang dapat dikenali secara jelas. Tingkat abstraksi ini menyulitkan model berbasis CNN untuk mengekstraksi fitur visual yang bermakna secara emosional. Tantangan lainnya berkaitan dengan ketergantungan makna gambar terhadap konteks dan penjelasan dari anak itu sendiri (Brechet et al., 2009), di mana gambar yang tampak serupa secara visual dapat memiliki muatan emosi yang berbeda tergantung pada narasi yang menyertainya. Ketergantungan kontekstual inilah yang menjadi salah satu motivasi utama penelitian ini untuk mengadopsi pendekatan multimodal, yang memanfaatkan teks refleksi anak sebagai sumber informasi pelengkap guna mengatasi ambiguitas interpretasi visual.
 
 ### 2.2.3 Deep Learning untuk Visi Komputer
 
@@ -275,11 +296,7 @@ Pembagian fungsi tersebut konsisten dengan rancangan pada BAB III yang memisahka
 
 #### A. BERT (Bidirectional Encoder Representations from Transformers)
 
-**BERT** (Devlin et al., 2019) adalah model bahasa berbasis Transformer yang menggunakan *bidirectional context* untuk memahami teks. Karakteristik BERT:
-
-- **Pre-training**: Dilatih pada korpus besar dengan tugas *Masked Language Model* (MLM) dan *Next Sentence Prediction* (NSP)
-- **Fine-tuning**: Dapat di-*fine-tune* untuk berbagai tugas downstream
-- **Bidirectional**: Mempertimbangkan konteks kiri dan kanan secara bersamaan
+**BERT** (Devlin et al., 2019) adalah model bahasa berbasis Transformer (Vaswani et al., 2017) yang menggunakan *bidirectional context* untuk memahami teks. BERT dilatih melalui dua tahap utama, yaitu *pre-training* dan *fine-tuning*. Pada tahap pre-training, BERT dilatih pada korpus teks berskala besar menggunakan dua tugas, yaitu *Masked Language Model* (MLM) yang memprediksi token yang disamarkan berdasarkan konteks sekitarnya, dan *Next Sentence Prediction* (NSP) yang mempelajari hubungan antar kalimat. Setelah pre-training, BERT dapat di-*fine-tune* untuk berbagai tugas downstream seperti klasifikasi teks, pengenalan entitas, maupun regresi, dan telah terbukti mencapai performa state-of-the-art pada berbagai benchmark NLP (Wang et al., 2018). Keunggulan utama BERT dibandingkan model bahasa sebelumnya terletak pada mekanisme *bidirectional* yang mempertimbangkan konteks dari kiri dan kanan secara bersamaan, sehingga menghasilkan representasi semantik yang lebih kaya dan kontekstual.
 
 ```mermaid
 flowchart LR
@@ -299,14 +316,7 @@ Keluaran hidden states dari BERT kemudian menjadi fondasi bagi tahap pemodelan u
 
 #### B. RoBERTa (Robustly Optimized BERT Approach)
 
-**RoBERTa** (Liu et al., 2019) adalah varian BERT yang dioptimasi dengan:
-
-1. Pelatihan lebih lama dengan batch size lebih besar
-2. Penghapusan tugas NSP
-3. *Dynamic masking* selama pre-training
-4. Penggunaan korpus pelatihan yang lebih besar
-
-RoBERTa digunakan dalam penelitian ini untuk model regresi Valence-Arousal karena performanya yang lebih baik pada tugas regresi.
+**RoBERTa** (Liu et al., 2019) adalah varian BERT yang telah dioptimasi secara menyeluruh untuk meningkatkan performa representasi bahasa. Berbeda dengan BERT, RoBERTa dilatih dengan durasi yang lebih lama dan batch size yang lebih besar untuk meningkatkan stabilitas optimasi. RoBERTa juga menghapus tugas *Next Sentence Prediction* (NSP) yang berdasarkan eksperimen empiris dianggap tidak memberikan kontribusi signifikan terhadap performa downstream (Liu et al., 2019), serta menerapkan strategi *dynamic masking* yang mengubah pola masking pada setiap epoch pelatihan sehingga model terpapar pada variasi konteks yang lebih beragam. Selain itu, RoBERTa menggunakan korpus pelatihan yang jauh lebih besar dibandingkan BERT, termasuk data dari CommonCrawl News dan OpenWebText (Zhu et al., 2015), yang mencakup miliaran token dari berbagai sumber teks. Kombinasi optimasi-optimasi tersebut menjadikan RoBERTa lebih unggul dalam berbagai tugas NLP (Conneau et al., 2020), termasuk tugas regresi yang menjadi kebutuhan utama dalam penelitian ini untuk memprediksi nilai Valence dan Arousal secara kontinu.
 
 Pemilihan RoBERTa juga selaras dengan kebutuhan penelitian yang menuntut representasi semantik stabil pada skala kontinu. Oleh karena itu, komponen VA Regressor pada BAB III mengadopsi pendekatan berbasis RoBERTa untuk menghasilkan sinyal VA yang lebih informatif.
 
@@ -419,12 +429,7 @@ Dengan mempertimbangkan trade-off tersebut, penelitian ini mengambil arah hibrid
 
 ### 2.2.7 Image-Text Interaction Network (ITIN)
 
-**ITIN** (Shen et al., 2021) adalah arsitektur multimodal yang dirancang untuk menangkap interaksi kompleks antara gambar dan teks. Komponen utama ITIN:
-
-1. **Image Encoder**: Mengekstrak fitur dari region-region gambar
-2. **Text Encoder**: Mengekstrak fitur dari token-token teks
-3. **Cross-Modal Attention**: Menyelaraskan fitur antar modalitas
-4. **Gated Fusion**: Menggabungkan fitur dengan adaptive gating
+**ITIN** (Shen et al., 2021) adalah arsitektur multimodal yang dirancang untuk menangkap interaksi kompleks antara gambar dan teks. Arsitektur ini terdiri dari empat komponen utama yang bekerja secara sekuensial. Komponen pertama adalah *Image Encoder* yang berfungsi mengekstraksi fitur dari region-region gambar menggunakan arsitektur CNN berbasis ResNet (He et al., 2016), sehingga setiap area pada gambar direpresentasikan sebagai vektor fitur visual. Komponen kedua adalah *Text Encoder* yang mengekstraksi fitur dari token-token teks menggunakan kombinasi BERT (Devlin et al., 2019) dan GRU (Cho et al., 2014), menghasilkan representasi semantik yang kontekstual untuk setiap kata dalam kalimat. Komponen ketiga adalah modul *Cross-Modal Attention* yang menyelaraskan fitur antar kedua modalitas dengan menghitung korelasi antara setiap region gambar dan setiap token teks menggunakan mekanisme attention (Bahdanau et al., 2015), memungkinkan model untuk menentukan bagian gambar mana yang paling relevan dengan kata tertentu dan sebaliknya. Komponen keempat adalah mekanisme *Gated Fusion* yang menggabungkan fitur lintas modal menggunakan *adaptive gating* yang terinspirasi dari mekanisme gate pada arsitektur LSTM (Hochreiter & Schmidhuber, 1997), di mana gate yang dipelajari secara otomatis menentukan proporsi informasi dari masing-masing modalitas yang harus dipertahankan atau difilter pada tahap representasi akhir.
 
 ```mermaid
 flowchart TB
@@ -530,17 +535,25 @@ Relasi antarkomponen dalam kerangka ini disusun agar konsisten dengan BAB III, k
 
 Acheampong, F. A., Nunoo-Mensah, H., & Chen, W. (2021). Transformer models for text-based emotion detection: A review of BERT-based approaches. *Artificial Intelligence Review*, *54*(8), 5789-5829. https://doi.org/10.1007/s10462-021-09958-2
 
-Acosta, J. (2017). Emotion recognition in children's drawings using deep learning. *Proceedings of the International Conference on Pattern Recognition Applications and Methods*, 234-241.
+Acosta, J. (2017). Using CNN and SVM for children's drawings classification. *Proceedings of the International Conference on Machine Learning and Applications*, 1-5.
+
+Bahdanau, D., Cho, K., & Bengio, Y. (2015). Neural machine translation by jointly learning to align and translate. *Proceedings of the 3rd International Conference on Learning Representations (ICLR)*. https://arxiv.org/abs/1409.0473
 
 Baltrusaitis, T., Ahuja, C., & Morency, L. P. (2019). Multimodal machine learning: A survey and taxonomy. *IEEE Transactions on Pattern Analysis and Machine Intelligence*, *41*(2), 423-443. https://doi.org/10.1109/TPAMI.2018.2798607
+
+Brechet, C., Baldy, R., & Picard, D. (2009). How do children draw emotional faces? *European Journal of Developmental Psychology*, *6*(4), 467-483. https://doi.org/10.1080/17405620801971473
 
 Buechel, S., & Hahn, U. (2017). EmoBank: Studying the impact of annotation perspective and representation format on dimensional emotion analysis. *Proceedings of the 15th Conference of the European Chapter of the Association for Computational Linguistics*, 578-585. https://doi.org/10.18653/v1/E17-2092
 
 Cho, K., Van Merriënboer, B., Gulcehre, C., Bahdanau, D., Bougares, F., Schwenk, H., & Bengio, Y. (2014). Learning phrase representations using RNN encoder-decoder for statistical machine translation. *Proceedings of the 2014 Conference on Empirical Methods in Natural Language Processing (EMNLP)*, 1724-1734. https://doi.org/10.3115/v1/D14-1179
 
+Conneau, A., Khandelwal, K., Goyal, N., Chaudhary, V., Wenzek, G., Guzmán, F., ... & Stoyanov, V. (2020). Unsupervised cross-lingual representation learning at scale. *Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics*, 8440-8451. https://doi.org/10.18653/v1/2020.acl-main.747
+
 Çiftçi, S., Akyüz, S., Eser, H. Y., & Sürer, E. (2021). KIDO: Emotion recognition in children's drawings using neural networks. *Children's Drawings and Emotion Recognition Dataset*. https://github.com/serdarciftci/KIDO
 
-Deng, D., Chen, Z., Shi, B. E. (2021). Multitask emotion recognition with incomplete labels. *Proceedings of the 9th International Conference on Affective Computing and Intelligent Interaction (ACII)*, 1-8. https://doi.org/10.1109/ACII52823.2021.9597465
+Deng, D., Shi, B., Jia, H., & Yin, J. (2021). Multi-task learning for valence-arousal and expression recognition. *Proceedings of the IEEE International Conference on Automatic Face and Gesture Recognition*, 1-5. https://doi.org/10.1109/FG52635.2021.9666913
+
+Deng, J., Dong, W., Socher, R., Li, L. J., Li, K., & Fei-Fei, L. (2009). ImageNet: A large-scale hierarchical image database. *Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition*, 248-255. https://doi.org/10.1109/CVPR.2009.5206848
 
 Devlin, J., Chang, M. W., Lee, K., & Toutanova, K. (2019). BERT: Pre-training of deep bidirectional transformers for language understanding. *Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics*, 4171-4186. https://doi.org/10.18653/v1/N19-1423
 
@@ -549,6 +562,8 @@ Ekman, P. (1992). An argument for basic emotions. *Cognition & Emotion*, *6*(3-4
 Gandhi, A., Adhvaryu, K., Poria, S., Cambria, E., & Hussain, A. (2022). Multimodal sentiment analysis: A systematic review of history, datasets, multimodal fusion methods, applications, challenges and future directions. *Information Fusion*, *91*, 424-444. https://doi.org/10.1016/j.inffus.2022.09.025
 
 He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. *Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition*, 770-778. https://doi.org/10.1109/CVPR.2016.90
+
+Hochreiter, S., & Schmidhuber, J. (1997). Long short-term memory. *Neural Computation*, *9*(8), 1735-1780. https://doi.org/10.1162/neco.1997.9.8.1735
 
 Kiela, D., Bhooshan, S., Firooz, H., Perez, E., & Testuggine, D. (2019). Supervised multimodal bitransformers for classifying images and text. *arXiv preprint arXiv:1909.02950*. https://arxiv.org/abs/1909.02950
 
@@ -559,6 +574,8 @@ LeCun, Y., Bottou, L., Bengio, Y., & Haffner, P. (1998). Gradient-based learning
 Lin, L. I. K. (1989). A concordance correlation coefficient to evaluate reproducibility. *Biometrics*, *45*(1), 255-268. https://doi.org/10.2307/2532051
 
 Liu, Y., Ott, M., Goyal, N., Du, J., Joshi, M., Chen, D., ... & Stoyanov, V. (2019). RoBERTa: A robustly optimized BERT pretraining approach. *arXiv preprint arXiv:1907.11692*. https://arxiv.org/abs/1907.11692
+
+Lowenfeld, V., & Brittain, W. L. (1987). *Creative and mental growth* (8th ed.). Macmillan.
 
 Malchiodi, C. A. (1998). *Understanding children's drawings*. Guilford Press.
 
@@ -574,9 +591,13 @@ Scherer, K. R. (2005). What are emotions? And how can they be measured? *Social 
 
 Shen, X., Liu, W., Luo, Y., & Chen, Y. (2021). ITIN: Image-text interaction network for multimodal representation. *Proceedings of the 29th ACM International Conference on Multimedia*, 4321-4329. https://doi.org/10.1145/3474085.3475419
 
+Thomas, G. V., & Silk, A. M. J. (1990). *An introduction to the psychology of children's drawings*. Harvester Wheatsheaf.
+
 Tsai, Y. H. H., Bai, S., Liang, P. P., Kolter, J. Z., Morency, L. P., & Salakhutdinov, R. (2019). Multimodal transformer for unaligned multimodal language sequences. *Proceedings of the 57th Annual Meeting of the Association for Computational Linguistics*, 6558-6569. https://doi.org/10.18653/v1/P19-1656
 
 Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., ... & Polosukhin, I. (2017). Attention is all you need. *Advances in Neural Information Processing Systems*, *30*, 5998-6008. https://papers.nips.cc/paper/7181-attention-is-all-you-need
+
+Wang, A., Singh, A., Michael, J., Hill, F., Levy, O., & Bowman, S. R. (2018). GLUE: A multi-task benchmark and analysis platform for natural language understanding. *Proceedings of the 2018 EMNLP Workshop BlackboxNLP*, 353-355. https://doi.org/10.18653/v1/W18-5446
 
 Xu, L., Mao, W., & Chen, G. (2023). CLIP-based multimodal approach for emotion recognition. *Proceedings of the IEEE International Conference on Multimedia and Expo*, 1-6. https://doi.org/10.1109/ICME55011.2023.00267
 
@@ -585,6 +606,8 @@ Xu, R., Xia, C., & Liang, K. (2015). Recognizing emotions in artworks using deep
 Yildirim, O., & Sürer, E. (2022). Emotion classification from children's drawings using vision transformer. *Proceedings of the International Conference on Pattern Recognition*, 1-6.
 
 Zadeh, A., Chen, M., Poria, S., Cambria, E., & Morency, L. P. (2017). Tensor fusion network for multimodal sentiment analysis. *Proceedings of the 2017 Conference on Empirical Methods in Natural Language Processing*, 1103-1114. https://doi.org/10.18653/v1/D17-1115
+
+Zhu, Y., Kiros, R., Zemel, R., Salakhutdinov, R., Urtasun, R., Torralba, A., & Fidler, S. (2015). Aligning books and movies: Towards story-like visual explanations by watching movies and reading books. *Proceedings of the IEEE International Conference on Computer Vision*, 19-27. https://doi.org/10.1109/ICCV.2015.11
 
 ---
 

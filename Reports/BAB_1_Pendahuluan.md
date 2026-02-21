@@ -5,49 +5,46 @@
 
 ## 1.1 Latar Belakang
 
-Emosi merupakan aspek fundamental dalam kehidupan manusia yang memengaruhi perilaku, pengambilan keputusan, dan interaksi sosial (Scherer, 2005). Kemampuan untuk mengenali dan memahami emosi, baik pada diri sendiri maupun orang lain, menjadi keterampilan penting dalam berbagai konteks, termasuk pendidikan, kesehatan mental, dan pengembangan anak (Malchiodi, 1998). Pada anak-anak, ekspresi emosi seringkali tidak dapat diungkapkan secara verbal dengan baik, sehingga diperlukan pendekatan alternatif untuk memahami kondisi emosional mereka (Driessnack, 2005).
+Emosi merupakan aspek fundamental dalam kehidupan manusia yang memengaruhi perilaku, pengambilan keputusan, dan interaksi sosial (Scherer, 2005). Kemampuan dalam mengenali dan memahami emosi, baik pada diri sendiri maupun orang lain, merupakan keterampilan penting dalam berbagai konteks, termasuk pendidikan, kesehatan mental, dan perkembangan anak (Malchiodi, 1998). Pada anak-anak, ekspresi emosi sering kali sulit diungkapkan secara verbal dengan optimal, sehingga diperlukan pendekatan alternatif untuk memahami kondisi emosional mereka (Driessnack, 2005).
 
-Gambar coretan anak (*children's drawings*) telah lama digunakan sebagai alat asesmen psikologis karena anak-anak cenderung mengekspresikan perasaan dan emosi mereka melalui aktivitas menggambar (Malchiodi, 1998; Koppitz, 1968). Penelitian dalam bidang psikologi perkembangan menunjukkan bahwa elemen-elemen visual dalam gambar anak, seperti penggunaan warna, bentuk, dan komposisi, dapat merepresentasikan kondisi emosional anak (Burkitt et al., 2003; Jolley et al., 2004). Namun, analisis gambar anak secara manual oleh psikolog atau konselor membutuhkan waktu yang lama dan subjektivitas yang tinggi (Brechet et al., 2007).
+Gambar coretan anak (*children's drawings*) telah lama dimanfaatkan sebagai instrumen asesmen psikologis karena anak-anak cenderung mengekspresikan perasaan dan emosi mereka melalui aktivitas menggambar (Malchiodi, 1998; Koppitz, 1968). Studi dalam bidang psikologi perkembangan menunjukkan bahwa elemen-elemen visual dalam gambar anak, seperti penggunaan warna, bentuk, dan komposisi, mampu merepresentasikan kondisi emosional anak (Burkitt et al., 2003; Jolley et al., 2004). Namun, analisis gambar anak yang dilakukan secara manual oleh psikolog atau konselor memerlukan waktu yang lama serta berpotensi memunculkan subjektivitas (Brechet et al., 2007).
 
-Perkembangan teknologi *Artificial Intelligence* (AI), khususnya *deep learning*, membuka peluang untuk mengotomatisasi proses klasifikasi emosi pada gambar coretan anak (LeCun et al., 2015). Beberapa penelitian sebelumnya telah mencoba mengembangkan sistem klasifikasi emosi berbasis gambar anak menggunakan pendekatan *Convolutional Neural Network* (CNN) dengan hasil yang menjanjikan (Çiftçi et al., 2021; Sauter et al., 2020). Çiftçi et al. (2021) mengembangkan dataset KIDO (*Children's Drawings Dataset*) yang berisi 10.860 gambar coretan dari 5.430 siswa berusia 6-14 tahun dan menerapkan arsitektur CNN untuk klasifikasi emosi *happy* dan *sad*.
+Perkembangan teknologi kecerdasan buatan (*Artificial Intelligence* atau AI), khususnya *deep learning*, membuka peluang untuk mengotomatisasi proses klasifikasi emosi pada gambar coretan anak (LeCun et al., 2015). Beberapa penelitian terdahulu telah berupaya mengembangkan sistem klasifikasi emosi berbasis gambar anak menggunakan pendekatan *Convolutional Neural Network* (CNN) dengan hasil yang menjanjikan (Çiftçi et al., 2021; Sauter et al., 2020). Çiftçi et al. (2021) mengembangkan dataset KIDO (*Children's Drawings Dataset*) yang berisi 10.860 gambar coretan dari 5.430 siswa berusia 6-14 tahun dan mengimplementasikan arsitektur CNN untuk klasifikasi kelas emosi *happy* dan *sad*.
 
-Namun, pendekatan berbasis CNN pada penelitian-penelitian tersebut memiliki keterbatasan karena hanya memanfaatkan informasi visual dari gambar tanpa mempertimbangkan konteks tekstual yang menyertai gambar (Baltrusaitis et al., 2019). Pada kenyataannya, dataset KIDO menyediakan tidak hanya gambar, tetapi juga teks refleksi yang ditulis anak-anak untuk menjelaskan mengapa gambar mereka merepresentasikan emosi tertentu (Çiftçi et al., 2021). Informasi tekstual ini sangat berharga karena dapat memberikan konteks yang tidak dapat ditangkap hanya dari analisis visual semata (Kiela et al., 2019).
+Meskipun demikian, pendekatan berbasis CNN pada studi-studi tersebut memiliki keterbatasan karena hanya berfokus pada informasi visual dari gambar tanpa mempertimbangkan konteks tekstual penyertanya (Baltrusaitis et al., 2019). Pada kenyataannya, dataset KIDO tidak hanya menyediakan gambar, tetapi juga teks refleksi yang ditulis oleh anak-anak untuk menjelaskan alasan gambar mereka merepresentasikan emosi tertentu (Çiftçi et al., 2021). Informasi tekstual ini sangat berharga karena dapat memberikan konteks tambahan yang tidak termuat secara eksplisit pada analisis visual semata (Kiela et al., 2019).
 
-Pendekatan **multimodal learning** muncul sebagai solusi untuk mengintegrasikan informasi dari berbagai modalitas (visual dan tekstual) guna menghasilkan representasi yang lebih kaya dan akurat (Baltrusaitis et al., 2019; Liang et al., 2022). Dalam konteks klasifikasi emosi, pendekatan multimodal telah terbukti memberikan performa yang lebih baik dibandingkan pendekatan unimodal pada berbagai dataset benchmark (Gandhi et al., 2022; Zadeh et al., 2017).
+Pendekatan *multimodal learning* hadir sebagai solusi untuk mengintegrasikan informasi dari berbagai modalitas, seperti visual dan tekstual, guna menghasilkan representasi yang lebih kaya dan akurat (Baltrusaitis et al., 2019; Liang et al., 2022). Dalam konteks klasifikasi emosi, fusi multimodal telah terbukti mampu memberikan performa yang lebih unggul dibandingkan dengan pendekatan unimodal pada berbagai dataset tolok ukur (*benchmark dataset*) (Gandhi et al., 2022; Zadeh et al., 2017).
 
-Salah satu arsitektur multimodal yang efektif adalah **ITIN (Image-Text Interaction Network)** yang dikembangkan oleh Shen et al. (2021). ITIN menggunakan mekanisme *cross-modal attention* untuk menyelaraskan informasi visual dan tekstual, memungkinkan model untuk menangkap interaksi kompleks antar modalitas. Arsitektur ini telah menunjukkan performa unggul pada tugas-tugas multimodal seperti *image retrieval* dan *visual question answering* (Shen et al., 2021). Keunggulan ITIN terletak pada kemampuannya untuk melakukan *two-stage alignment* dan *adaptive gating* yang dapat memfilter noise dan memperkuat sinyal relevan dari setiap modalitas.
+Salah satu arsitektur multimodal yang teruji efektivitasnya adalah *Image-Text Interaction Network* (ITIN) yang diusulkan oleh Shen et al. (2021). ITIN menerapkan mekanisme *cross-modal attention* untuk menyelaraskan informasi visual dan tekstual, sehingga model dapat menangkap interaksi kompleks antar-modalitas. Arsitektur ini telah menunjukkan performa unggul pada tugas-tugas multimodal seperti *image retrieval* dan *visual question answering* (Shen et al., 2021). Keunggulan utama ITIN terletak pada kemampuannya untuk melakukan *two-stage alignment* serta *adaptive gating* yang dapat menyaring fiksasi (*noise*) dan memperkuat sinyal relevan dari masing-masing modalitas.
 
-Selain pendekatan multimodal, representasi emosi juga dapat diperkaya dengan menggunakan model emosi dimensional. **Russell (1980)** mengusulkan *Circumplex Model of Affect* yang merepresentasikan emosi dalam dua dimensi kontinu: **Valence** (tingkat kesenangan) dan **Arousal** (tingkat aktivasi). Model ini telah diadopsi secara luas dalam penelitian *affective computing* karena mampu menangkap nuansa emosi yang tidak dapat direpresentasikan oleh label diskret (Mohammad, 2016; Buechel & Hahn, 2017). Integrasi fitur Valence-Arousal ke dalam sistem klasifikasi emosi berpotensi meningkatkan akurasi karena menyediakan informasi afektif yang lebih granular (Poria et al., 2017).
+Selain fusi multimodal, representasi emosi juga dapat ditingkatkan dengan memanfaatkan model emosi dimensional. Russell (1980) memperkenalkan *Circumplex Model of Affect* yang memetakan emosi dalam dua dimensi kontinu: *Valence* (tingkat kesenangan) dan *Arousal* (tingkat aktivasi). Model ini telah diadopsi secara luas dalam kajian *affective computing* karena kemampuannya dalam menangkap nuansa afektif yang lebih mendalam dibandingkan label diskret (Mohammad, 2016; Buechel & Hahn, 2017). Integrasi fitur *Valence-Arousal* ke dalam sistem klasifikasi emosi dihipotesiskan mampu meningkatkan akurasi spesifik karena menyajikan informasi afektif yang lebih granular (Poria et al., 2017).
 
-Berdasarkan uraian di atas, penelitian ini mengusulkan pengembangan sistem klasifikasi emosi berbasis gambar coretan anak dengan pendekatan multimodal menggunakan arsitektur ITIN yang diperkaya dengan fitur Valence-Arousal. Kebaruan penelitian ini terletak pada integrasi tiga sumber informasi: (1) fitur visual dari gambar, (2) fitur tekstual dari teks refleksi anak, dan (3) fitur afektif dari nilai Valence-Arousal. Pendekatan ini diharapkan dapat mengatasi keterbatasan penelitian sebelumnya yang hanya menggunakan pendekatan unimodal dengan label emosi diskret.
+Berdasarkan tinjauan tersebut, penelitian ini mengusulkan pengembangan sistem klasifikasi emosi berbasis gambar coretan anak menggunakan pendekatan multimodal berarsitektur ITIN yang diperkaya dengan fitur *Valence-Arousal*. Kebaruan (*novelty*) dari penelitian ini terletak pada integrasi tiga sumber informasi: (1) fitur visual dari gambar, (2) fitur tekstual dari teks refleksi anak, dan (3) fitur afektif berkelanjutan (*continuous affective features*) berupa nilai *Valence-Arousal*. Pemodelan ini diharapkan mampu menjawab keterbatasan penelitian-penelitian sebelumnya yang mayoritas mengandalkan pendekatan unimodal dengan label emosi diskret.
 
-Sesuai dengan rancangan pada BAB II dan BAB III, keluaran utama sistem tetap berupa klasifikasi emosi diskret (kelas *happy* dan *sad*). Nilai Valence-Arousal digunakan sebagai fitur pengayaan kontinu untuk memperkuat representasi emosi, bukan sebagai pengganti target klasifikasi utama.
+Sesuai dengan rancangan pada BAB 2 dan BAB 3, keluaran utama sistem tetap berupa klasifikasi emosi diskret (kelas *happy* dan *sad*). Nilai *Valence-Arousal* diimplementasikan murni sebagai fitur pengayaan kontinu guna memperkuat representasi emosi, bukan sebagai target prediktif pengganti dari sistem klasifikasi utama.
 
 ---
 
 ## 1.2 Rumusan Masalah
 
-Berdasarkan latar belakang yang telah diuraikan, rumusan masalah dalam penelitian ini adalah:
+Berdasarkan latar belakang yang telah dipaparkan, rumusan masalah dalam penelitian ini adalah sebagai berikut:
 
-1. Bagaimana mengembangkan sistem klasifikasi emosi berbasis gambar coretan anak yang mengintegrasikan fitur visual, tekstual, dan Valence-Arousal menggunakan arsitektur ITIN?
-
-2. Apakah integrasi fitur Valence-Arousal dapat meningkatkan akurasi klasifikasi emosi dibandingkan dengan pendekatan yang hanya menggunakan fitur visual dan tekstual?
-
-3. Bagaimana performa sistem yang dikembangkan dibandingkan dengan baseline ITIN tanpa fitur Valence-Arousal?
+1. Bagaimana merancang dan membangun sistem klasifikasi emosi berbasis gambar coretan anak yang mengintegrasikan fitur visual, tekstual, dan *Valence-Arousal* menggunakan arsitektur ITIN?
+2. Bagaimana pengaruh integrasi fitur *Valence-Arousal* terhadap tingkat akurasi klasifikasi emosi bila dibandingkan dengan pendekatan yang hanya mengandalkan fitur visual dan tekstual?
+3. Bagaimana perbandingan performa sistem yang diusulkan terhadap model *baseline* ITIN tanpa penyertaan fitur *Valence-Arousal*?
 
 ---
 
 ## 1.3 Tujuan Penelitian
 
-Tujuan penelitian ini adalah:
+Penelitian ini memiliki tujuan sebagai berikut:
 
-1. **Tujuan Umum**: Mengembangkan sistem klasifikasi emosi diskret berbasis gambar coretan anak dengan pendekatan multimodal yang mengintegrasikan fitur Valence-Arousal sebagai pengayaan kontinu.
-
+1. **Tujuan Umum**: Mengembangkan sistem klasifikasi emosi diskret berbasis gambar coretan anak dengan pendekatan multimodal yang mengintegrasikan fitur *Valence-Arousal* sebagai pengayaan kontinu.
 2. **Tujuan Khusus**:
-   - Mengimplementasikan arsitektur ITIN (Image-Text Interaction Network) untuk fusi informasi visual dan tekstual dari gambar coretan anak.
-   - Mengembangkan model regresi Valence-Arousal berbasis RoBERTa untuk mengekstrak fitur afektif dari teks refleksi anak.
-   - Mengintegrasikan fitur Valence-Arousal ke dalam arsitektur ITIN untuk memperkaya representasi emosi.
-   - Mengevaluasi performa sistem yang dikembangkan menggunakan metrik klasifikasi standar dan membandingkannya dengan baseline.
+   - Mengimplementasikan arsitektur ITIN (*Image-Text Interaction Network*) untuk fusi informasi visual dan tekstual dari data coretan anak.
+   - Mengembangkan model regresi *Valence-Arousal* berbasis RoBERTa untuk mengekstrak fitur afektif dari teks refleksi.
+   - Mengintegrasikan fitur *Valence-Arousal* ke dalam arsitektur ITIN guna memperkaya representasi laten emosi.
+   - Mengevaluasi performa sistem yang dikembangkan dengan menggunakan metrik klasifikasi standar serta membandingkannya terhadap varian *baseline*.
 
 ---
 
@@ -55,41 +52,30 @@ Tujuan penelitian ini adalah:
 
 ### 1.4.1 Manfaat Teoritis
 
-1. **Kontribusi Ilmiah**: Penelitian ini berkontribusi pada bidang *affective computing* dan *multimodal learning* dengan mengusulkan pendekatan baru yang mengintegrasikan fitur Valence-Arousal ke dalam arsitektur multimodal untuk klasifikasi emosi pada gambar anak.
-
-2. **Pengayaan Literatur**: Hasil penelitian dapat memperkaya literatur tentang klasifikasi emosi berbasis gambar coretan anak, khususnya dalam konteks pendekatan multimodal.
-
-3. **Validasi Model Dimensional**: Penelitian ini dapat memvalidasi efektivitas model emosi dimensional (Russell, 1980) dalam konteks klasifikasi otomatis.
+1. **Kontribusi Ilmiah**: Penelitian ini memberikan kontribusi pada ranah *affective computing* dan *multimodal learning* dengan mengusulkan kerangka kerja baru yang mengintegrasikan fitur *Valence-Arousal* ke dalam arsitektur fusi untuk klasifikasi emosi anak.
+2. **Pengayaan Literatur**: Memperkaya literatur akademik mengenai analisis komputasional terhadap gambar coretan anak, khususnya dalam skenario pembelajaran multimodal.
+3. **Validasi Model Dimensional**: Hasil riset ini memvalidasi efektivitas penggunaan model emosi dimensional (Russell, 1980) dalam kerangka inferensi otomatis.
 
 ### 1.4.2 Manfaat Praktis
 
-1. **Asesmen Psikologis**: Sistem yang dikembangkan dapat digunakan sebagai alat bantu dalam asesmen psikologis anak, membantu psikolog dan konselor untuk mendeteksi kondisi emosional anak secara lebih efisien.
-
-2. **Pendidikan**: Guru dan pendidik dapat memanfaatkan sistem untuk memahami kondisi emosional siswa melalui aktivitas menggambar di kelas.
-
-3. **Kesehatan Mental Anak**: Sistem dapat digunakan untuk *screening* awal kondisi kesehatan mental anak, terutama untuk mendeteksi tanda-tanda depresi atau kecemasan.
-
-4. **Pengembangan Teknologi**: Penelitian ini menyediakan *baseline* dan metodologi yang dapat diadopsi untuk pengembangan sistem klasifikasi emosi pada domain serupa.
+1. **Asesmen Psikologis**: Model komputasi yang dihasilkan dapat dimanfaatkan sebagai perangkat pendukung keputusan klinis (*clinical decision support system*) bagi psikolog dan konselor dalam mendeteksi kondisi emosional anak secara lebih objektif.
+2. **Pendidikan**: Tenaga pendidik berpotensi memanfaatkan sistem ini untuk mengevaluasi kesejahteraan emosional siswa berdasarkan aktivitas seni di kelas.
+3. **Kesehatan Mental Anak**: Sistem dapat berperan dalam deteksi dini (*screening*) masalah kesehatan mental pada populasi anak-anak, seperti risiko depresi atau kecemasan.
+4. **Pengembangan Teknologi Komputasi**: Metodologi ini dapat diadopsi sebagai *baseline* operasional untuk merancang sistem deteksi afektif pada lintas domain aplikasi.
 
 ---
 
 ## 1.5 Batasan Masalah
 
-Untuk menjaga fokus dan kelayakan penelitian, ditetapkan batasan-batasan sebagai berikut:
+Guna menjaga fokus serta kelayakan penelitian, ditetapkan mekanisme pembatasan masalah sebagai berikut:
 
-1. **Dataset**: Penelitian ini menggunakan dataset KIDO (Çiftçi et al., 2021) yang berisi gambar coretan anak dengan dua kelas emosi: *happy* dan *sad*.
-
-2. **Modalitas**: Sistem hanya memproses dua modalitas input: (1) gambar coretan anak dan (2) teks refleksi berbahasa Inggris.
-
-3. **Arsitektur**: Arsitektur yang digunakan adalah modifikasi ITIN (Shen et al., 2021) dengan penambahan komponen Valence-Arousal.
-
-4. **Fitur VA**: Nilai Valence-Arousal diperoleh dari model regresi yang dilatih pada dataset EmoBank (Buechel & Hahn, 2017), bukan dari anotasi manual.
-
-5. **Evaluasi**: Evaluasi dilakukan pada set uji yang telah ditentukan sebelumnya (15% dari total data) dengan metrik standar klasifikasi.
-
-6. **Bahasa**: Pemrosesan teks terbatas pada bahasa Inggris sesuai dengan bahasa yang digunakan dalam dataset.
-
-7. **Rentang Usia**: Penelitian ini fokus pada gambar coretan dari anak-anak berusia 6-14 tahun sesuai dengan karakteristik dataset KIDO.
+1. **Dataset Dataset**: Penelitian ini menggunakan dataset publik KIDO (Çiftçi et al., 2021) yang berisikan gambar coretan anak dengan dua label kelas emosi: *happy* dan *sad*.
+2. **Modalitas**: Sistem hanya mengekstraksi dan memproses dua modalitas masukan utama: (1) gambar coretan anak dan (2) teks refleksi anak berbahasa Inggris.
+3. **Arsitektur**: Arsitektur yang diaplikasikan berakar pada modifikasi fusi ITIN (Shen et al., 2021) dengan penambahan komponen ekstraksi *Valence-Arousal*.
+4. **Fitur Temporal Afektif**: Nilai regresi *Valence-Arousal* dihasilkan dari model eksternal yang terlatih pada dataset EmoBank (Buechel & Hahn, 2017), bukan dari anotasi pakar secara manual.
+5. **Evaluasi**: Pengujian model dilakukan pada data uji (*test set*) sebesar 15% dari total sampel dengan evaluasi berdasarkan metrik keberhasilan klasifikasi standar (misalnya Akurasi, *Precision*, *Recall*, *F1-Score*).
+6. **Pemrosesan Bahasa Alami**: Modul ekstraksi linguistik sepenuhnya dibatasi pada korpus teks berbahasa Inggris.
+7. **Populasi Target**: Lingkup ekstraksi berfokus pada hasil karya senirupa (coretan) individu pada rentang usia 6-14 tahun sesuai demografi dataset rujukan.
 
 ---
 

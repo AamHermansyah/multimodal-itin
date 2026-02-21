@@ -57,7 +57,9 @@ Keterkaitan antar tahap bersifat hierarkis, karena keluaran dari satu tahap menj
 
 ### 3.3.1 Dataset Utama: KIDO (Children's Drawings Dataset)
 
-Dataset utama yang digunakan dalam penelitian ini adalah **KIDO** (*Children's Drawings Dataset*) yang dikembangkan oleh Çiftçi et al. (2021) dan tersedia secara publik di GitHub (https://github.com/serdarciftci/KIDO). KIDO merupakan dataset gambar coretan anak yang telah dianotasi dengan label emosi, dengan karakteristik sebagai berikut:
+Dataset utama yang diutilisasi dalam penelitian ini adalah **KIDO** (*Children's Drawings Dataset*) yang dikembangkan oleh Çiftçi et al. (2021) dan dapat diakses publik melalui repositori GitHub (https://github.com/serdarciftci/KIDO). KIDO adalah korpus citra coretan multimodal teranotasi label afeksi biner (*happy/sad*), yang kuantifikasi karakteristik deskriptifnya dituangkan di Tabel 3.1:
+
+**Tabel 3.1 Karakteristik Dataset KIDO**
 
 | Parameter | Nilai |
 |-----------|-------|
@@ -69,9 +71,9 @@ Dataset utama yang digunakan dalam penelitian ini adalah **KIDO** (*Children's D
 | **Data Pendukung** | Teks refleksi anak terkait alasan gambar merepresentasikan emosi tertentu |
 | **Pembagian Data** | 85% data latih dan 15% data uji |
 
-Berdasarkan karakteristik pada tabel, KIDO menyediakan ukuran data yang memadai untuk eksperimen klasifikasi biner emosi pada domain gambar anak. Komposisi jumlah subjek, rentang usia, serta jumlah citra memungkinkan model mempelajari variasi pola gambar dan ekspresi emosi pada populasi anak secara lebih representatif.
+Berdasarkan metrik karakteristik pada Tabel 3.1, dataset KIDO menyuplai rentang instans yang memadai dan divalidasi representatif bagi tuntutan volume komputasi klasifikasi emosional. Konstruksi demografis parameter subjek (kuantitas anak peserta dan proporsi varian usia 6–14 tahun) menfasilitasi pemodelan pola-pola ekstraksi kognitif laten yang terdistribusi seragam untuk reduksi disparitas generalisasi antardemografi.
 
-Keberadaan teks refleksi sebagai data pendukung menjadikan dataset ini relevan untuk rancangan multimodal dalam penelitian. Dengan demikian, tabel tersebut menegaskan bahwa pemilihan KIDO tidak hanya didasarkan pada ketersediaan label kelas, tetapi juga pada ketersediaan konteks semantik yang dibutuhkan oleh arsitektur ITIN.
+Keberadaan leksikon naratif sebagai pendukung meta-data menjadikan dataset ini fondasi mutlak perancangan hierarki hibrida (*multimodal hybrid*) dalam studi. Dengan kata lain, pengadopsian KIDO bukan sebatas landasan kategorisasi prediksi diskret melainkan manifestasi pemrosesan *latent contextual semantic* selaras dengan prasyarat arsitektur fusi ITIN.
 
 **[Gambar 3.2 Contoh Sampel Dataset KIDO]**
 
@@ -97,9 +99,9 @@ Dataset/
 
 ### 3.3.2 Dataset Sekunder: EmoBank
 
-Untuk melatih model regresi Valence-Arousal, penelitian ini menggunakan dataset **EmoBank** yang dikembangkan oleh Buechel dan Hahn (2017). EmoBank merupakan korpus berbahasa Inggris yang dianotasi secara dimensional untuk analisis emosi. Dataset ini dipilih karena menyediakan anotasi Valence-Arousal dalam skala kontinu yang diperlukan untuk melatih VA Regressor.
+Sebagai penunjang rekayasa regresi *Valence-Arousal* spasial, penelitian mengintegrasikan leksikon dataset korpus multidata, yaitu **EmoBank** usulan Buechel dan Hahn (2017). Selaku domain *benchmark* referensial bahasa Inggris, EmoBank mewarisi validasi anotasi kontinu pada spektrum interval yang niscaya demi konstruksi bobot pelatihan *VA Regressor*. Detail deskriptivitas kuantitatif korpus tersajikan di Tabel 3.2:
 
-Karakteristik dataset EmoBank:
+**Tabel 3.2 Karakteristik Dataset EmoBank**
 
 | Parameter | Nilai |
 |-----------|-------|
@@ -108,20 +110,22 @@ Karakteristik dataset EmoBank:
 | Skala Arousal | 1 – 5 (tenang → aktif) |
 | Bahasa | Inggris |
 
-Bila ditinjau dari tabel karakteristik, EmoBank sesuai untuk melatih model regresi afektif karena menyediakan anotasi valence-arousal pada skala kontinu. Skala ini selaras dengan kebutuhan penelitian yang memanfaatkan informasi dimensional sebagai fitur tambahan, bukan sekadar prediksi kelas diskret.
+Ditinjau secara operasional merujuk Tabel 3.2, pemanfaatan EmoBank terjustifikasi komprehensif bagi inisialisasi skenario kalibrasi pelatihan afektif melalui kapabilitas *floating continuous scaling* pada penugasan *regression head*. Konfigurasi arsitektur parametrik berskala ini sinkron mutlak pada prinsip inklusi nilai pemetaan eksternal selaku agregat prediksi.
 
-Jumlah sampel yang relatif besar juga membantu model mempelajari variasi ekspresi linguistik pada spektrum emosi yang luas. Dengan dasar tersebut, tabel karakteristik EmoBank menegaskan bahwa dataset ini layak digunakan sebagai fondasi pelatihan VA Regressor sebelum model diterapkan pada domain coretan anak.
+Agregasi sampel (>10.000 instans) mereduksi dependensi probabilitas *overfitting* selagi memfasilitasi abstraksi dinamis tata leksem linguistik emosi. Argumentasi ini mensertifikasi bahwa EmoBank menduduki kapasitas empiris primer untuk pembobotan pemanasan terstruktur sebelum penyesuaian domain (domain-adaptation) pada leksikon coretan anak.
 
-Statistik distribusi nilai VA pada dataset EmoBank (Buechel & Hahn, 2017):
+Sebaran statistika sentral dan deviasi standar untuk skalar prediktif VA dirangkum pada Tabel 3.3 (Buechel & Hahn, 2017):
+
+**Tabel 3.3 Statistik Distribusi VA pada EmoBank**
 
 | Dimensi | Min | Max | Mean | Std |
 |---------|-----|-----|------|-----|
 | Valence | 1.24 | 4.42 | 3.02 | 0.58 |
 | Arousal | 2.48 | 4.10 | 3.14 | 0.27 |
 
-Statistik pada tabel distribusi menunjukkan bahwa nilai valence dan arousal tidak terpusat pada satu titik ekstrem, sehingga variasi afektif data tetap terjaga. Informasi ini penting untuk memastikan model regresi belajar pada rentang emosi yang cukup beragam sebelum diterapkan ke data utama.
+Kalkulasi parameter empiris pada Tabel 3.3 mendemonstrasikan stabilitas ekuilibrium sentral (*mean stabilization*); posisi konvergensi kurva normal tidak terjepit pada deviasi asimtotik singular ekstrim, mereduksi kerugian regresi spasial. Mekanisme ini sentral untuk mewajibkan optimizer model regresi terkalibrasi guna merepresantasikan proyeksi polaritas transisi majemuk sebelum direplika pada model terminal.
 
-Selain menggambarkan rentang nilai, statistik mean dan deviasi standar memberi indikasi tingkat sebaran data pada masing-masing dimensi afektif. Informasi ini dipakai sebagai acuan interpretasi hasil prediksi model, khususnya untuk menilai apakah keluaran VA pada data KIDO berada dalam rentang yang realistis.
+Keterangan perihal simpangan kuartil deviasi turut memvalidasi toleransi sensitivitas keragaman subteks ekspresif yang menopang validasi hasil silang-data eksperimen KIDO untuk mengukur akseptabilitas luaran pada kerangka *confidence mapping* (skor validasi numerik terjamin realistis).
 
 ---
 
@@ -204,7 +208,9 @@ Ekstraksi fitur region diawali dengan rangkaian praproses untuk memisahkan area 
 
 Region yang lolos seleksi kemudian dipotong dan diproyeksikan ke ruang fitur menggunakan backbone ResNet50 sehingga diperoleh vektor berdimensi tetap. Hasil akhirnya berupa kumpulan region features yang siap digunakan oleh modul fusi pada fase pelatihan maupun inferensi. Aliran proses teknis tersebut disajikan pada Gambar 3.4.
 
-Parameter default untuk deteksi ink-based:
+Ketetapan parameter hiper-arsitektural untuk mekanisme filterisasi fitur fungsional berbasis deteksi saturasi piksel tinta (*ink-based detection filter*) dijabarkan spesifik dalam Tabel 3.4:
+
+**Tabel 3.4 Parameter Deteksi Ink-based**
 
 | Parameter | Nilai | Deskripsi |
 |-----------|-------|-----------|
@@ -214,9 +220,9 @@ Parameter default untuk deteksi ink-based:
 | `min_area` | 300 | Area minimum region (piksel) |
 | `merge_iou` | 0.15 | Threshold IoU untuk penggabungan |
 
-Parameter pada tabel ini dipilih untuk menjaga keseimbangan antara sensitivitas deteksi region dan stabilitas fitur. Nilai `min_area` dan `merge_iou` berperan penting dalam menekan noise region kecil yang tidak informatif, sementara `k=36` memastikan jumlah fitur region konsisten antarsampel.
+Sintesis konfigurasi penetapan nilai konstan pada Tabel 3.4 diorkestrasikan merujuk tujuan akuisisi kompromi presisi deteksi dengan ketegaran isolasi entropi visual (stabilitas tangkapan sub-region bernilai semantik). Nilai limitasi spasial `min_area` dikawinkan dengan batasan persilangan IoU pada toleransi `15%`, secara langsung mengeksekusi dekontaminasi blok-blok residual artifisial, sementara normalisasi *k=36* memaksa konvergensi ortodoks atas luaran bentuk berdimensi kaku di fase proyektif vektor akhir.
 
-Secara praktis, konfigurasi ini juga mempermudah integrasi dengan DataLoader karena setiap gambar menghasilkan struktur fitur dengan ukuran seragam. Konsistensi dimensi tersebut penting untuk menjaga efisiensi komputasi dan kestabilan proses pelatihan model multimodal.
+Konsep regulasi uniformitas topologi data ini menjadi titik temu efisiensi saat integrasi pipa input tensor (Tensor DataLoader), menyederhanakan redundansi iterasi padding karena jaminan identitas skalar geometris antarsampel pra-pembelajaran hibrida komputasional.
 
 #### B. Text Encoder
 
@@ -309,6 +315,8 @@ Formula (9) digunakan untuk menghitung bobot atensi saat menyelaraskan represent
 
 Klasifikasi akhir menggunakan arsitektur dual-branch yang menggabungkan informasi dari kedua modalitas:
 
+**Tabel 3.5 Dimensi Input Dual-Branch Classifier**
+
 | Branch | Input Features | Dimensi Total |
 |--------|---------------|---------------|
 | Image Branch | [fused_img, img_ctx, va_proj] | 1024 + 512 + 64 = 1600 |
@@ -335,6 +343,8 @@ Penelitian ini diimplementasikan menggunakan spesifikasi perangkat keras dan per
 
 #### A. Spesifikasi Perangkat Keras
 
+**Tabel 3.6 Spesifikasi Perangkat Keras**
+
 | Komponen | Spesifikasi |
 |----------|-------------|
 | **Laptop** | ASUS TUF Gaming F15 FX506HC |
@@ -343,11 +353,13 @@ Penelitian ini diimplementasikan menggunakan spesifikasi perangkat keras dan per
 | **Storage** | Intel SSD NVMe 512 GB (SSDPEKNU512GZ) |
 | **GPU** | NVIDIA GeForce RTX 3050 Laptop GPU |
 
-Spesifikasi perangkat keras pada tabel menunjukkan bahwa eksperimen dilaksanakan pada lingkungan komputasi menengah dengan akselerasi GPU kelas konsumen. Konfigurasi ini memadai untuk pelatihan model multimodal berbasis PyTorch dengan waktu komputasi yang realistis dalam konteks penelitian tugas akhir.
+Kapasitas perangkat keras yang didefinisikan pada Tabel 3.6 menjustifikasi bahwa tahapan simulasi eksperimental berlangsung kondusif pada komputasi lokal *mid-tier* yang ditunjang koprocessing akselerator paralel (*consumer-grade desktop GPU*). Arsitektur peranti keras independen ini melegitimasi kalkulabilitas fungsi latih terdistribusi pada durasi deterministik yang toleran bagi skala proyek riset setara strata 1 tugas akhir (*undergraduate thesis limits*).
 
-Informasi ini sekaligus menunjukkan bahwa pendekatan yang diusulkan dapat direplikasi tanpa kebutuhan infrastruktur komputasi kelas server. Aspek reproduksibilitas tersebut penting agar hasil penelitian dapat diverifikasi dan dikembangkan lebih lanjut oleh peneliti lain.
+Informasi infrastruktur spasial meniscayakan portabilitas komputasi bahwa rancang bangun metode komposit eksponensial di proposal ini mengusung kemampuan reproduksi verifikabilitas mandiri. Paradigma transparan perangkat ini krusial demi perluasan skalabilitas adaptasi skema yang diuraikan oleh pengkaji substitusi fungsional berikutnya.
 
 #### B. Spesifikasi Perangkat Lunak
+
+**Tabel 3.7 Spesifikasi Perangkat Lunak**
 
 | Komponen | Spesifikasi |
 |----------|-------------|
@@ -381,7 +393,9 @@ Rangkaian pada Gambar 3.8 menegaskan bahwa proses pelatihan VA Regressor mencaku
 
 Penilaian performa menggunakan CCC dan MSE memberikan dua perspektif sekaligus, yaitu ketepatan numerik dan kesesuaian pola prediksi terhadap target. Checkpoint terbaik dari tahap ini kemudian digunakan pada proses ekstraksi fitur VA untuk dataset utama. Alur kerja tersebut dirangkum secara sistematis pada Gambar 3.8.
 
-Hyperparameter pelatihan VA Regressor:
+Rumusan hiperparameter (*hyperparameters definition*) dalam perulangan latih model estimasi regresi komponen semantik prediktif terinci pada Tabel 3.8:
+
+**Tabel 3.8 Hyperparameter VA Regressor**
 
 | Parameter | Nilai |
 |-----------|-------|
@@ -422,7 +436,9 @@ Tahap 3 berfokus pada pelatihan model ITIN secara multimodal, dimulai dari inisi
 
 Selain pemantauan akurasi validasi, eksperimen juga menghasilkan checkpoint terbaik dan artefak evaluasi yang digunakan untuk analisis pada bab hasil. Artefak tersebut memungkinkan penelusuran performa model dari sisi metrik maupun perilaku prediksi. Rangkaian kerja ini divisualisasikan pada Gambar 3.9.
 
-Hyperparameter pelatihan ITIN:
+Ketetapan nilai hiper-arsitektural algoritme hibrida ITIN berstandar eksekusi adaptasi terdistribusi diformulasikan bersesuaian dengan Tabel 3.9:
+
+**Tabel 3.9 Hyperparameter ITIN**
 
 | Parameter | Nilai |
 |-----------|-------|
@@ -451,9 +467,11 @@ Evaluasi model dilakukan menggunakan beberapa metrik standar dalam bidang *machi
 
 #### A. Metrik Klasifikasi
 
+**Tabel 3.10 Metrik Evaluasi Klasifikasi**
+
 | Metrik | Formula | Deskripsi |
 |--------|---------|-----------|
-| Accuracy | $\frac{TP + TN}{TP + TN + FP + FN}$ | Proporsi prediksi benar |
+| Accuracy | $\frac{TP + TN}{TP + TN + FP + FN}$ | Perbandingan mutlak seluruh presisi rasio (*Ground Truth*) proporsional positif dan negatif |
 | Precision | $\frac{TP}{TP + FP}$ | Ketepatan prediksi positif |
 | Recall | $\frac{TP}{TP + FN}$ | Sensitivitas deteksi |
 | F1-Score | $2 \cdot \frac{P \cdot R}{P + R}$ | Rata-rata harmonik precision dan recall |
@@ -464,9 +482,11 @@ Interpretasi gabungan metrik-metrik tersebut membantu analisis kesalahan model s
 
 #### B. Metrik Regresi VA
 
+**Tabel 3.11 Metrik Regresi VA**
+
 | Metrik | Deskripsi |
 |--------|-----------|
-| MSE | Mean Squared Error |
+| MSE | *Mean Squared Error* (kalkulus eksponensial nilai divergensi bias numerik model prediksi empiris) |
 | CCC | Concordance Correlation Coefficient (Lin, 1989) |
 
 Untuk komponen regresi VA, tabel menunjukkan dua metrik yang saling melengkapi: MSE untuk mengukur besarnya galat numerik, serta CCC untuk menilai tingkat keselarasan pola prediksi terhadap anotasi target. Kombinasi keduanya memberi gambaran evaluasi yang lebih komprehensif.
@@ -503,9 +523,11 @@ Sistem menghasilkan beberapa visualisasi untuk analisis:
 
 Pengujian dilakukan dengan beberapa skenario untuk memvalidasi kontribusi penelitian:
 
+**Tabel 3.12 Skenario Pengujian**
+
 | Skenario | Deskripsi | Tujuan |
 |----------|-----------|--------|
-| **Baseline** | ITIN tanpa VA | Baseline perbandingan |
+| **Baseline** | Konstruk tunggal interaksi ITIN klasik minus pelibatan referensi skor regresi afektif fungsional (tanpa VA) | Menghasilkan korpus patokan deviasi (*benchmarking standard*) |
 | **ITIN + VA** | ITIN dengan integrasi VA | Validasi kontribusi VA |
 | **Ablation Study** | Variasi bobot branch | Analisis sensitivitas |
 

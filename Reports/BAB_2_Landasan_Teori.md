@@ -21,7 +21,9 @@ Bagian ini menyajikan tinjauan komprehensif terhadap *state of the art* (SOTA) d
 
 #### A. SOTA: Klasifikasi Emosi pada Gambar dan Coretan Anak
 
-Penelitian klasifikasi emosi pada gambar dan coretan anak telah berkembang dari pendekatan *handcrafted features* menuju *deep learning*. Tabel berikut merangkum perkembangan penelitian di domain ini:
+Penelitian klasifikasi emosi pada gambar dan coretan anak telah bertransformasi dari pendekatan fitur buatan konvensional (*handcrafted features*) menuju pemodelan *deep learning*. Tabel 2.1 merangkum perkembangan studi empiris pada domain ini:
+
+**Tabel 2.1 Perkembangan Penelitian Klasifikasi Emosi pada Coretan Anak**
 
 | No | Peneliti | Tahun | Dataset | Modalitas | Metode | Kelas Emosi | Akurasi | Keterbatasan |
 |----|----------|-------|---------|-----------|--------|-------------|---------|--------------|
@@ -48,7 +50,9 @@ Secara keseluruhan, tabel tersebut menegaskan bahwa ruang peningkatan tidak hany
 
 #### B. SOTA: Pembelajaran Multimodal untuk Pengenalan Emosi
 
-Pendekatan multimodal telah menunjukkan keunggulan dibandingkan pendekatan unimodal dalam berbagai tugas pengenalan emosi. Berikut adalah ringkasan penelitian SOTA pada domain ini:
+Pendekatan pembelajaran multimodal secara luas diakui menghadirkan keunggulan performa yang konsisten bila dibandingkan dengan arsitektur unimodal dalam mengakomodasi berbagai skenario pengenalan ekspresi afeksi. Tabel 2.2 menyajikan kompilasi penelitian *state-of-the-art* (SOTA) dalam kajian ini:
+
+**Tabel 2.2 Ringkasan SOTA Pembelajaran Multimodal**
 
 | No | Peneliti | Tahun | Modalitas | Arsitektur Fusion | Dataset | Tugas | Hasil Utama |
 |----|----------|-------|-----------|--------------------|---------|-------|-------------|
@@ -75,7 +79,9 @@ Dari perspektif metodologis, analisis terhadap penelitian-penelitian di atas men
 
 #### C. SOTA: Pendekatan Valence-Arousal dalam Affective Computing
 
-Pendekatan emosi dimensional berbasis Valence-Arousal telah banyak digunakan dalam *affective computing*. Berikut adalah perkembangan penelitian di domain ini:
+Pendekatan rekayasa emosi dimensional *Valence-Arousal* telah diadopsi luas sebagai pijakan dasar analitikal algoritma pada *affective computing*. Tabel 2.3 merangkum lintasan empiris penelitian perihal model emosi dimensional yang krusial untuk rancang bangun regresi afektif ini:
+
+**Tabel 2.3 Perkembangan SOTA Pendekatan Valence-Arousal**
 
 | No | Peneliti | Tahun | Sumber Data | Model | VA Source | Loss Function | Hasil Utama |
 |----|----------|-------|-------------|-------|-----------|---------------|-------------|
@@ -102,7 +108,9 @@ Pola perkembangan yang ditunjukkan oleh penelitian-penelitian di atas mengonfirm
 
 #### D. Tabel Perbandingan Komprehensif SOTA
 
-Tabel berikut menyajikan perbandingan komprehensif antara penelitian ini dengan penelitian-penelitian SOTA yang paling relevan:
+Tabel 2.4 merinci komparasi lintas dimensi secara sistematis dari paradigma penelitian ini jika disandingkan dengan pendekatan literatur SOTA paling mutakhir maupun yang memiliki relavansi logis tertinggi:
+
+**Tabel 2.4 Perbandingan Komprehensif Penelitian SOTA**
 
 | Aspek | Çiftçi et al. (2021) | Shen et al. (2021) | Buechel & Hahn (2017) | Deng et al. (2021) | **Penelitian Ini** |
 |-------|---------------------|--------------------|-----------------------|--------------------|--------------------|
@@ -205,16 +213,20 @@ quadrantChart
 
 **[Gambar 2.2 Circumplex Model of Affect]**
 
-Representasi emosi ditempatkan dalam ruang dua dimensi sehingga perubahan emosi dapat dibaca sebagai pergeseran posisi, bukan sekadar perpindahan label kategori, sebagaimana ditunjukkan pada Gambar 2.2. Pendekatan ini penting untuk menangkap nuansa emosi yang sering tidak terwakili ketika emosi diperlakukan secara biner.
+**[Gambar 2.2 Circumplex Model of Affect]**
 
-Dalam konteks penelitian ini, kerangka circumplex menjadi landasan teoritis untuk memasukkan komponen VA sebagai fitur afektif tambahan. Dengan demikian, model pada BAB III tetap melakukan klasifikasi diskret, tetapi didukung informasi kontinu yang memperkaya interpretasi kondisi emosional.
+Representasi keadaan afektif di dalam ruang dimensional secara tidak langsung mendepresiasi hambatan diskretisasi kluster biner, yang tergambar secara nyata pada *scatter map* koordinat kartesius Gambar 2.2. Rekonfigurasi *mapping* sentimen ini memungkinkan pelacakan ragam transisional (*nuance*) emosional yang sebelumnya mengalami eliminasi heuristik dalam klasifikasi linier.
+
+Dalam lingkup spesifik penelitian ini, *circumplex* dimanfaatkan sepenuhnya sebagai proposisi fundamental guna memformulasikan injeksi variabel kontinuitas afektif prediktif, sedemikian sehingga sistem utama pada BAB III yang difokuskan pada pengelompokan kelas luaran diskret mampu memanfaatkan penonjolan distribusi sentimen tak terarah (*ungoverned sentiment intensity*).
+
+**Tabel 2.5 Dimensi pada Circumplex Model of Affect**
 
 | Dimensi | Deskripsi | Rentang |
 |---------|-----------|---------|
 | **Valence** | Tingkat kesenangan atau ketidaksenangan | Negatif ↔ Positif |
 | **Arousal** | Tingkat aktivasi atau energi | Tenang ↔ Aktif |
 
-Tabel dimensi memperjelas bahwa valence dan arousal merepresentasikan aspek emosi yang saling melengkapi: valence menangkap polaritas perasaan, sedangkan arousal menangkap intensitas aktivasi. Kombinasi keduanya memungkinkan pemodelan emosi yang lebih kaya daripada pendekatan satu sumbu.
+Tabel 2.5 menyoroti bahwa diferensiasi parameter *Valence* serta *Arousal* mengakomodasi ortogonalitas variabel independen; kutub *Valence* mendedahkan polaritas kesan komplementer (*valensi sentimen*), dan sumbu *Arousal* menetapkan besaran ekuilibrium (*sustainment state*). Keselarasan integrasi keduanya menjamin penangkapan ekspresi kognitif non-normatif subjek uji.
 
 Model ini memungkinkan representasi emosi yang lebih nuansa dibandingkan kategori diskret, karena setiap emosi dapat ditempatkan pada titik tertentu dalam ruang dua dimensi. Implikasi praktisnya, hasil prediksi VA dapat digunakan sebagai sinyal tambahan untuk mendukung keputusan klasifikasi utama.
 
@@ -223,6 +235,8 @@ Model ini memungkinkan representasi emosi yang lebih nuansa dibandingkan kategor
 #### A. Signifikansi Psikologis
 
 Gambar coretan anak telah lama digunakan sebagai alat asesmen psikologis karena anak-anak seringkali mengekspresikan perasaan dan emosi mereka melalui gambar (Malchiodi, 1998). Beberapa karakteristik gambar coretan anak yang berkaitan dengan emosi:
+
+**Tabel 2.6 Elemen Visual dan Asosiasi Emosi pada Coretan Anak**
 
 | Elemen Visual | Asosiasi Emosi |
 |---------------|----------------|
@@ -233,7 +247,7 @@ Gambar coretan anak telah lama digunakan sebagai alat asesmen psikologis karena 
 | Objek tersenyum | Kebahagiaan |
 | Objek menangis | Kesedihan |
 
-Pemetaan elemen visual pada tabel memberikan justifikasi psikologis awal bahwa informasi emosi dapat diekstrak dari karakteristik gambar. Walaupun asosiasi tersebut tidak selalu deterministik pada setiap individu, pola-pola ini menjadi dasar hipotesis bahwa fitur visual coretan memuat sinyal afektif yang dapat dipelajari model.
+Pemetaan elemen visual terstruktur pada Tabel 2.6 memberikan rasionalisasi psikologis preliminer bahwa muatan afektif dapat dideduksi dari pemaknaan karakteristik grafis. Kendatipun relasi kausal tersebut tidak merepresentasikan determinisme mutlak bagi setiap individu, regularitas pola ini menyusun fondasi hipotesis bahwa struktur visual dari coretan mengandung peranti sinyal afektif laten yang dapat didekripsi oleh inferensi komputasi cerdas.
 
 Dalam pelaksanaannya, tabel ini perlu dibaca bersama konteks multimodal karena makna visual sering dipengaruhi narasi anak pada teks refleksi. Prinsip tersebut konsisten dengan desain BAB III yang tidak hanya mengandalkan citra, tetapi juga memadukannya dengan informasi tekstual dan VA.
 
@@ -259,17 +273,19 @@ flowchart LR
 
 **[Gambar 2.3 Arsitektur Dasar CNN]**
 
-Alur pembentukan representasi visual berlangsung bertahap mulai dari ekstraksi pola lokal hingga pemetaan ke ruang keputusan, sebagaimana terlihat pada Gambar 2.3. Struktur bertingkat ini menjelaskan mengapa CNN efektif untuk menangkap karakteristik tekstur, bentuk, dan struktur spasial pada citra.
+Alur konstruksi fitur visual terdistribusi secara inkremental berlandaskan prinsip *local receptive fields* hingga abstraksi tingkat konseptual, sebagaimana dipresentasikan pada komputasi sekuensial Gambar 2.3. Tingkatan konvolusional hierarkis tersebut mendedahkan keunggulan asimtotik CNN dalam menyandikan karakter tekstur, formasi morfologis, serta struktur spasial citra mentah.
 
-Dalam domain coretan anak, pola visual cenderung tidak terstruktur seperti objek alamiah pada dataset umum. Oleh sebab itu, pemahaman terhadap alur CNN menjadi dasar untuk memilih strategi ekstraksi fitur yang sesuai pada implementasi di BAB III.
+Bila ditinjau secara domain, goresan coretan (*strokes*) anak merestrukturisasi pola persepsi visual yang bersifat nir-struktur dan abstrak. Oleh sebab itu, penguasaan konseptual atas fungsionalitas layer CNN menyokong pengambilan keputusan arsitektural spesifik pada tahap perancangan di BAB III.
+
+**Tabel 2.7 Fungsi Layer pada CNN**
 
 | Layer | Fungsi |
 |-------|--------|
-| **Convolutional** | Ekstraksi fitur lokal melalui operasi konvolusi |
-| **Pooling** | Reduksi dimensi dan invariansi translasi |
-| **Fully Connected** | Klasifikasi berdasarkan fitur yang diekstrak |
+| **Convolutional** | Ekstraksi fitur hierarkis lokal melalui penyaringan konvolusi terbobot |
+| **Pooling** | Reduksi dimensi spasial dan mempertahankan *translation invariance* |
+| **Fully Connected** | Pemetaan keputusan komprehensif berdasarkan himpunan fitur terekstraksi |
 
-Tabel fungsi layer menegaskan bahwa setiap komponen CNN memiliki peran berbeda namun saling bergantung dalam membentuk prediksi akhir. Kegagalan pada tahap ekstraksi fitur awal akan berdampak langsung pada kualitas representasi di tahap klasifikasi.
+Tabel 2.7 menjabarkan bahwa masing-masing modul fungsional dari arsitektur konvolusional memiliki otonomi tugas yang berbeda tetapi diorganisir secara interdependen guna mengerucutkan probabilitas prediksi terminal. Kegagalan pada tahap pengekstraksian fitur pendahuluan akan langsung mereduksi akurasi klasifikasi tingkat inferensi sentral.
 
 Secara praktis, pemetaan fungsi ini menjadi landasan saat menentukan bagian jaringan yang dipakai sebagai feature extractor pada penelitian. Dengan demikian, desain model pada BAB III tetap memiliki justifikasi teoretis yang kuat dari sisi visi komputer.
 
@@ -283,12 +299,14 @@ Formula (1) menunjukkan bahwa keluaran blok residual merupakan penjumlahan antar
 
 Dimana $F(x)$ adalah transformasi yang dipelajari dan $x$ adalah input asli. Arsitektur ResNet yang digunakan dalam penelitian ini:
 
+**Tabel 2.8 Varian ResNet yang Digunakan**
+
 | Varian | Kedalaman | Output Dimension | Penggunaan |
 |--------|-----------|------------------|------------|
-| ResNet18 | 18 layers | 512 | Global image features |
-| ResNet50 | 50 layers | 2048 | Region features |
+| ResNet18 | 18 layers | 512 | Ekstraksi fitur visual spasial makro (*global context*) |
+| ResNet50 | 50 layers | 2048 | Ekstraksi fitur diskriminatif regio spesifik (*fine-grained*) |
 
-Perbandingan pada tabel menunjukkan alasan pemilihan dua varian ResNet untuk kebutuhan fitur yang berbeda. ResNet50 digunakan ketika dibutuhkan representasi region yang kaya, sedangkan ResNet18 memadai untuk konteks global dengan biaya komputasi yang lebih ringan.
+Perbandingan metrik struktural pada Tabel 2.8 memperlihatkan kaidah justifikasi empiris atas seleksi varian hibrida dari arsitektur ResNet. Secara spesifik, kedalaman topologi ResNet50 disyaratkan mutlak dalam menyarikan deskriptor visual regional berkepadatan tinggi (2048D), sementara ResNet18 secara komplementer diadopsi untuk memetakan agregasi konteks gambar holistik bermodal penalti komputasi asimtotik yang lebih ringan.
 
 Pembagian fungsi tersebut konsisten dengan rancangan pada BAB III yang memisahkan jalur region feature dan global feature. Sinkronisasi ini penting agar pemilihan arsitektur tidak bersifat ad hoc, tetapi mengikuti kebutuhan representasi multimodal secara terukur.
 
@@ -417,13 +435,15 @@ Konteks ini penting untuk penelitian karena data utama memadukan citra coretan d
 
 #### B. Strategi Fusi
 
+**Tabel 2.9 Strategi Fusi Multimodal**
+
 | Strategi | Deskripsi | Kelebihan | Kekurangan |
 |----------|-----------|-----------|------------|
-| **Early Fusion** | Gabung fitur di level awal | Interaksi antar modalitas | Feature dimension tinggi |
-| **Late Fusion** | Gabung prediksi di level akhir | Modular, fleksibel | Interaksi terbatas |
-| **Hybrid Fusion** | Kombinasi early dan late | Keseimbangan | Kompleksitas tinggi |
+| **Early Fusion** | Agregasi representasi pada tahapan analitikal *feature level* | Mengeksplisitkan konvergensi interaksi *cross-modal* pradini | Rentan terhadap redundansi dan *curse of dimensionality* |
+| **Late Fusion** | Penyatuan asimputis di fase formulasi keputusan terminal | Menawarkan modularitas ekstrem dan keluwesan adaptasi independen | Eliminasi dini akan potensi persilangan referensial antar-sumber fitur homogen |
+| **Hybrid Fusion** | Rekonsolidasian keseimbangan fusi level entitas dan prediktif | Menjaga stabilitas atensi lokal serempak dengan fiksasi heuristika global | Elevasi kurva kompleksitas hiperparameter secara komputasional |
 
-Tabel strategi fusi menegaskan trade-off utama antara kekayaan interaksi fitur dan kompleksitas komputasi. Early fusion cenderung kaya interaksi namun mahal secara dimensi, sedangkan late fusion lebih sederhana tetapi berpotensi kehilangan relasi lintas modal yang halus.
+Tabel 2.9 mengeksplorasi dialektika metodologis atau tarikan limitasi (*trade-off*) substansial mengenai volume interaksi laten antarfitur (*feature entanglement*) yang bertentangan dengan ambang efisiensi parametrik. *Early fusion* merepresentasikan komprehensi tak terbatas namun mensyaratkan kalkulasi spasio-dimensional berketelitian tinggi, sedangkan orientasi *late fusion* patuh pada penyederhanaan beban eksekusi meskipun menanggalkan elaborasi lintas saluran yang halus. Oleh karenanya, penentuan skema gabungan merupakan keputusan sentral.
 
 Dengan mempertimbangkan trade-off tersebut, penelitian ini mengambil arah hibrida melalui alignment dan fusion bertahap sebagaimana dirinci pada BAB III. Pendekatan itu dipilih untuk menjaga interaksi multimodal tetap kuat tanpa mengorbankan stabilitas pelatihan.
 

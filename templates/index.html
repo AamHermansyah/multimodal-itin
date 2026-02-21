@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎨 Emotion Detective — Tebak Emosi Gambar!</title>
+    <meta name="description" content="Upload gambar dan teks, lalu lihat emosi apa yang terdeteksi oleh AI!">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bubblegum+Sans&family=Nunito:wght@400;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        bubble: ['"Bubblegum Sans"', 'cursive'],
+                        nunito: ['Nunito', 'sans-serif'],
+                    },
+                    colors: {
+                        candy: {
+                            pink: '#FF6B9D',
+                            purple: '#C084FC',
+                            blue: '#60A5FA',
+                            green: '#4ADE80',
+                            yellow: '#FACC15',
+                            orange: '#FB923C',
+                            red: '#F87171',
+                        }
+                    },
+                    animation: {
+                        'bounce-slow': 'bounce 2s infinite',
+                        'wiggle': 'wiggle 1s ease-in-out infinite',
+                        'float': 'float 3s ease-in-out infinite',
+                        'pop': 'pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                        'slide-up': 'slideUp 0.6s ease-out',
+                        'confetti': 'confetti 1s ease-out forwards',
+                    },
+                    keyframes: {
+                        wiggle: {
+                            '0%, 100%': { transform: 'rotate(-3deg)' },
+                            '50%': { transform: 'rotate(3deg)' },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-10px)' },
+                        },
+                        pop: {
+                            '0%': { transform: 'scale(0.8)', opacity: '0' },
+                            '100%': { transform: 'scale(1)', opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(30px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                        confetti: {
+                            '0%': { transform: 'scale(0) rotate(0deg)', opacity: '1' },
+                            '100%': { transform: 'scale(1.2) rotate(360deg)', opacity: '0.8' },
+                        },
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(135deg, #FFF7ED 0%, #FDF2F8 25%, #EFF6FF 50%, #F0FDF4 75%, #FFFBEB 100%);
+            min-height: 100vh;
+        }
+
+        .bg-blob-1 {
+            position: fixed;
+            top: -60px;
+            right: -60px;
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, rgba(251, 146, 60, 0.15) 0%, transparent 70%);
+            border-radius: 50%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .bg-blob-2 {
+            position: fixed;
+            bottom: -80px;
+            left: -80px;
+            width: 350px;
+            height: 350px;
+            background: radial-gradient(circle, rgba(192, 132, 252, 0.15) 0%, transparent 70%);
+            border-radius: 50%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .bg-blob-3 {
+            position: fixed;
+            top: 40%;
+            left: 50%;
+            width: 250px;
+            height: 250px;
+            background: radial-gradient(circle, rgba(96, 165, 250, 0.1) 0%, transparent 70%);
+            border-radius: 50%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .upload-zone {
+            border: 3px dashed #C084FC;
+            transition: all 0.3s ease;
+        }
+
+        .upload-zone:hover,
+        .upload-zone.dragover {
+            border-color: #FB923C;
+            background: rgba(251, 146, 60, 0.05);
+            transform: scale(1.02);
+        }
+
+        .rainbow-bar {
+            background: linear-gradient(90deg, #FF6B9D, #FB923C, #FACC15, #4ADE80, #60A5FA, #C084FC);
+            height: 6px;
+            border-radius: 999px;
+        }
+
+        .prob-bar {
+            transition: width 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .card-shadow {
+            box-shadow:
+                0 4px 6px -1px rgba(192, 132, 252, 0.15),
+                0 10px 25px -5px rgba(251, 146, 60, 0.1);
+        }
+
+        .emoji-result {
+            font-size: 4rem;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1));
+        }
+
+        .spinner {
+            border: 4px solid rgba(192, 132, 252, 0.2);
+            border-top-color: #C084FC;
+            border-radius: 50%;
+            width: 48px;
+            height: 48px;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .star-decoration::before,
+        .star-decoration::after {
+            content: '✦';
+            position: absolute;
+            color: #FACC15;
+            font-size: 1rem;
+            opacity: 0.5;
+        }
+
+        .star-decoration::before {
+            top: -8px;
+            right: -8px;
+        }
+
+        .star-decoration::after {
+            bottom: -8px;
+            left: -8px;
+        }
+
+        #image-preview img {
+            max-height: 280px;
+            object-fit: contain;
+        }
+    </style>
+</head>
+
+<body class="relative overflow-x-hidden">
+    <!-- Background blobs -->
+    <div class="bg-blob-1"></div>
+    <div class="bg-blob-2"></div>
+    <div class="bg-blob-3"></div>
+
+    <div class="relative z-10 min-h-screen flex flex-col">
+        <!-- Header -->
+        <header class="text-center pt-8 pb-4 px-4">
+            <div class="inline-block">
+                <h1
+                    class="font-bubble text-5xl md:text-6xl bg-gradient-to-r from-candy-pink via-candy-orange to-candy-purple bg-clip-text text-transparent drop-shadow-sm">
+                    🎨 Emotion Detective
+                </h1>
+            </div>
+            <p class="mt-3 text-lg md:text-xl text-gray-500 font-nunito font-semibold">
+                Upload gambar & teks, lalu lihat emosi apa yang ditemukan AI! 🔍✨
+            </p>
+            <div class="rainbow-bar w-48 mx-auto mt-4"></div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 max-w-3xl w-full mx-auto px-4 pb-12">
+
+            <!-- Upload Card -->
+            <section
+                class="bg-white/80 backdrop-blur-sm rounded-3xl p-6 md:p-8 card-shadow relative star-decoration mt-4">
+                <h2 class="font-bubble text-2xl text-candy-purple mb-5 flex items-center gap-2">
+                    <span class="animate-wiggle inline-block">📷</span>
+                    Masukkan Gambar & Teks
+                </h2>
+
+                <form id="predict-form" class="space-y-5">
+                    <!-- Image Upload -->
+                    <div>
+                        <label class="block text-sm font-bold text-gray-600 mb-2">Gambar Karya Seni 🖼️</label>
+                        <div id="drop-zone" class="upload-zone rounded-2xl p-8 text-center cursor-pointer bg-white/60">
+                            <input type="file" id="image-input" accept="image/*" class="hidden">
+                            <div id="upload-placeholder">
+                                <div class="text-5xl mb-3">🖼️</div>
+                                <p class="text-gray-500 font-semibold">Klik atau seret gambar ke sini!</p>
+                                <p class="text-gray-400 text-sm mt-1">PNG, JPG, BMP</p>
+                            </div>
+                            <div id="image-preview" class="hidden">
+                                <img src="" alt="Preview" class="mx-auto rounded-xl shadow-md">
+                                <p id="image-name" class="text-sm text-gray-400 mt-2 font-semibold"></p>
+                                <button type="button" id="remove-image"
+                                    class="mt-2 text-candy-red text-sm font-bold hover:underline">
+                                    ❌ Hapus Gambar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Text Input -->
+                    <div>
+                        <label for="text-input" class="block text-sm font-bold text-gray-600 mb-2">
+                            Teks Pendamping 📝 <span class="text-gray-400 font-normal">(opsional)</span>
+                        </label>
+                        <textarea id="text-input" rows="3"
+                            placeholder="Tulis teks yang menggambarkan perasaan di gambar..."
+                            class="w-full rounded-2xl border-2 border-candy-purple/20 focus:border-candy-purple focus:ring-2 focus:ring-candy-purple/20 p-4 bg-white/60 text-gray-700 placeholder-gray-300 resize-none transition-all outline-none font-nunito"></textarea>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" id="submit-btn" disabled
+                        class="w-full py-4 rounded-2xl font-bubble text-xl text-white transition-all duration-300
+                               bg-gradient-to-r from-candy-pink via-candy-purple to-candy-blue
+                               hover:shadow-lg hover:shadow-candy-purple/30 hover:scale-[1.02]
+                               active:scale-95
+                               disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:shadow-none">
+                        🔮 Tebak Emosi!
+                    </button>
+                </form>
+            </section>
+
+            <!-- Loading -->
+            <section id="loading-card"
+                class="hidden mt-6 bg-white/80 backdrop-blur-sm rounded-3xl p-8 card-shadow text-center">
+                <div class="flex flex-col items-center gap-4">
+                    <div class="spinner"></div>
+                    <p class="font-bubble text-xl text-candy-purple animate-pulse">🔍 AI sedang menganalisis...</p>
+                    <p class="text-gray-400 text-sm">Tunggu sebentar ya!</p>
+                </div>
+            </section>
+
+            <!-- Result -->
+            <section id="result-card" class="hidden mt-6 animate-slide-up">
+                <div class="bg-white/80 backdrop-blur-sm rounded-3xl p-6 md:p-8 card-shadow relative star-decoration">
+                    <h2 class="font-bubble text-2xl text-candy-green mb-5 flex items-center gap-2">
+                        <span>🎉</span> Hasil Prediksi
+                    </h2>
+
+                    <!-- Main result -->
+                    <div class="text-center py-4">
+                        <div id="result-emoji" class="emoji-result animate-pop"></div>
+                        <h3 id="result-label"
+                            class="font-bubble text-3xl mt-2 bg-gradient-to-r from-candy-orange to-candy-pink bg-clip-text text-transparent">
+                        </h3>
+                        <p id="result-confidence" class="text-gray-400 font-semibold mt-1"></p>
+                    </div>
+
+                    <!-- VA Info -->
+                    <div id="va-section" class="hidden mt-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-2xl p-4">
+                        <h4 class="font-bold text-gray-600 text-sm mb-2">📈 Valence-Arousal</h4>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="text-center">
+                                <span class="text-2xl">💕</span>
+                                <p class="text-xs text-gray-400 font-bold">Valence</p>
+                                <p id="va-valence" class="font-bold text-candy-pink text-lg"></p>
+                            </div>
+                            <div class="text-center">
+                                <span class="text-2xl">⚡</span>
+                                <p class="text-xs text-gray-400 font-bold">Arousal</p>
+                                <p id="va-arousal" class="font-bold text-candy-orange text-lg"></p>
+                            </div>
+                        </div>
+                        <p id="va-label" class="text-center text-sm text-candy-purple font-bold mt-2"></p>
+                    </div>
+
+                    <!-- Probability bars -->
+                    <div class="mt-5">
+                        <h4 class="font-bold text-gray-600 text-sm mb-3">📊 Semua Probabilitas</h4>
+                        <div id="prob-bars" class="space-y-2"></div>
+                    </div>
+
+                    <!-- Inference time -->
+                    <p id="inference-time" class="text-right text-xs text-gray-300 mt-4"></p>
+
+                    <!-- Try again -->
+                    <div class="text-center mt-5">
+                        <button id="try-again-btn" class="px-6 py-3 rounded-2xl font-bubble text-lg text-white
+                                    bg-gradient-to-r from-candy-green to-candy-blue
+                                    hover:shadow-lg hover:shadow-candy-green/30 hover:scale-105
+                                    active:scale-95 transition-all">
+                            🔄 Coba Lagi!
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Error -->
+            <section id="error-card" class="hidden mt-6 animate-slide-up">
+                <div
+                    class="bg-red-50/80 backdrop-blur-sm border-2 border-candy-red/20 rounded-3xl p-6 card-shadow text-center">
+                    <div class="text-4xl mb-2">😢</div>
+                    <h3 class="font-bubble text-xl text-candy-red">Oops! Ada Kesalahan</h3>
+                    <p id="error-message" class="text-gray-500 mt-2 text-sm"></p>
+                    <button id="error-retry-btn"
+                        class="mt-4 px-5 py-2 rounded-xl font-bold text-sm text-white bg-candy-red hover:bg-red-500 transition-colors">
+                        Coba Lagi
+                    </button>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="text-center py-6 text-gray-500 text-sm font-semibold">
+            <p>Made with 💖 — ITIN Emotion Classifier</p>
+        </footer>
+    </div>
+
+    <script>
+        // ─── Elements ───
+        const form = document.getElementById('predict-form');
+        const imageInput = document.getElementById('image-input');
+        const textInput = document.getElementById('text-input');
+        const dropZone = document.getElementById('drop-zone');
+        const uploadPlaceholder = document.getElementById('upload-placeholder');
+        const imagePreview = document.getElementById('image-preview');
+        const imageName = document.getElementById('image-name');
+        const removeImageBtn = document.getElementById('remove-image');
+        const submitBtn = document.getElementById('submit-btn');
+        const loadingCard = document.getElementById('loading-card');
+        const resultCard = document.getElementById('result-card');
+        const errorCard = document.getElementById('error-card');
+        const tryAgainBtn = document.getElementById('try-again-btn');
+        const errorRetryBtn = document.getElementById('error-retry-btn');
+
+        let selectedFile = null;
+
+        // ─── Emotion Emojis Map ───
+        const emotionEmojis = {
+            'happy': '😊',
+            'sad': '😢',
+            'angry': '😠',
+            'fear': '😨',
+            'surprise': '😲',
+            'disgust': '🤢',
+            'neutral': '😐',
+            'excited': '🤩',
+            'relaxed': '😌',
+            'calm': '🧘',
+            'tense': '😰',
+            'depressed': '😞',
+            'contempt': '😒',
+        };
+
+        const barColors = [
+            'from-candy-pink to-candy-orange',
+            'from-candy-purple to-candy-pink',
+            'from-candy-blue to-candy-purple',
+            'from-candy-green to-candy-blue',
+            'from-candy-yellow to-candy-green',
+            'from-candy-orange to-candy-yellow',
+            'from-candy-red to-candy-pink',
+        ];
+
+        function getEmoji(label) {
+            const key = label.toLowerCase();
+            return emotionEmojis[key] || '🎭';
+        }
+
+        // ─── File Selection ───
+        dropZone.addEventListener('click', () => imageInput.click());
+        imageInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+        });
+
+        function handleFile(file) {
+            if (!file || !file.type.startsWith('image/')) return;
+            selectedFile = file;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imagePreview.querySelector('img').src = e.target.result;
+                imageName.textContent = file.name;
+                uploadPlaceholder.classList.add('hidden');
+                imagePreview.classList.remove('hidden');
+                submitBtn.disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        removeImageBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectedFile = null;
+            imageInput.value = '';
+            uploadPlaceholder.classList.remove('hidden');
+            imagePreview.classList.add('hidden');
+            submitBtn.disabled = true;
+        });
+
+        // ─── Form Submit ───
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!selectedFile) return;
+
+            // Show loading
+            resultCard.classList.add('hidden');
+            errorCard.classList.add('hidden');
+            loadingCard.classList.remove('hidden');
+            submitBtn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('image', selectedFile);
+            formData.append('text', textInput.value);
+
+            try {
+                const res = await fetch('/predict', { method: 'POST', body: formData });
+                const data = await res.json();
+
+                if (!res.ok) throw new Error(data.detail || 'Prediction failed');
+
+                showResult(data);
+            } catch (err) {
+                showError(err.message || 'Terjadi kesalahan. Coba lagi!');
+            } finally {
+                loadingCard.classList.add('hidden');
+                submitBtn.disabled = !selectedFile;
+            }
+        });
+
+        // ─── Show Result ───
+        function showResult(data) {
+            document.getElementById('result-emoji').textContent = getEmoji(data.prediction);
+            document.getElementById('result-label').textContent = data.prediction;
+            document.getElementById('result-confidence').textContent =
+                `Keyakinan: ${(data.confidence * 100).toFixed(1)}%`;
+
+            // VA
+            const vaSection = document.getElementById('va-section');
+            if (data.va) {
+                vaSection.classList.remove('hidden');
+                document.getElementById('va-valence').textContent = data.va.valence.toFixed(3);
+                document.getElementById('va-arousal').textContent = data.va.arousal.toFixed(3);
+                const vaLabel = document.getElementById('va-label');
+                if (data.va_emotion_8) {
+                    vaLabel.textContent = `VA-8 Emosi: ${data.va_emotion_8} ${getEmoji(data.va_emotion_8)}`;
+                    vaLabel.classList.remove('hidden');
+                } else {
+                    vaLabel.classList.add('hidden');
+                }
+            } else {
+                vaSection.classList.add('hidden');
+            }
+
+            // Probability bars
+            const probBars = document.getElementById('prob-bars');
+            probBars.innerHTML = '';
+            const sorted = Object.entries(data.probabilities).sort((a, b) => b[1] - a[1]);
+            sorted.forEach(([label, prob], idx) => {
+                const pct = (prob * 100).toFixed(1);
+                const color = barColors[idx % barColors.length];
+                const bar = document.createElement('div');
+                bar.className = 'animate-slide-up';
+                bar.style.animationDelay = `${idx * 0.08}s`;
+                bar.innerHTML = `
+                    <div class="flex justify-between text-sm mb-1">
+                        <span class="font-bold text-gray-600">${getEmoji(label)} ${label}</span>
+                        <span class="font-bold text-gray-400">${pct}%</span>
+                    </div>
+                    <div class="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
+                        <div class="prob-bar h-full rounded-full bg-gradient-to-r ${color}" style="width: 0%"></div>
+                    </div>
+                `;
+                probBars.appendChild(bar);
+                // Animate bar width
+                requestAnimationFrame(() => {
+                    setTimeout(() => {
+                        bar.querySelector('.prob-bar').style.width = `${pct}%`;
+                    }, 100 + idx * 80);
+                });
+            });
+
+            // Inference time
+            document.getElementById('inference-time').textContent =
+                `⏱️ ${data.inference_time_s}s`;
+
+            resultCard.classList.remove('hidden');
+        }
+
+        // ─── Show Error ───
+        function showError(message) {
+            document.getElementById('error-message').textContent = message;
+            errorCard.classList.remove('hidden');
+        }
+
+        // ─── Try Again ───
+        tryAgainBtn.addEventListener('click', () => {
+            resultCard.classList.add('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        errorRetryBtn.addEventListener('click', () => {
+            errorCard.classList.add('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    </script>
+</body>
+
+</html>

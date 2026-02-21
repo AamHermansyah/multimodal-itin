@@ -18,3 +18,9 @@ seaborn>=0.12.0
 
 # Additional utilities (optional, for progress bars)
 tqdm>=4.60.0
+
+# FastAPI server
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+python-multipart>=0.0.6
+jinja2>=3.1.0

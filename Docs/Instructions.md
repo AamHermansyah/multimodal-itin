@@ -68,3 +68,53 @@ python predict.py --viz --viz_dir "./Dataset/Predict/Visuals" --viz_samples 12 `
   --va_model_dir "./Dataset/Checkpoints/va_regressor" --va_stats "./Dataset/VA/va_summary.json" `
   --backbone resnet50 --k 36
 ```
+
+## 9) Menjalankan FastAPI Server (untuk Frontend)
+
+### 9.1 Install Dependency FastAPI
+```powershell
+pip install fastapi uvicorn[standard] python-multipart jinja2
+```
+
+### 9.2 Jalankan Server
+```powershell
+uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Atau jalankan langsung:
+```powershell
+python main.py
+```
+
+### 9.3 Akses
+- **Web UI (halaman utama):** http://localhost:8000/
+- **Swagger UI (interaktif):** http://localhost:8000/docs
+- **Health Check:** http://localhost:8000/health
+- **Prediction Endpoint:** `POST http://localhost:8000/predict`
+
+### 9.4 Contoh Request (curl)
+```powershell
+curl -X POST "http://localhost:8000/predict" `
+  -F "image=@./Dataset/Predict/Images/1.png" `
+  -F "text=I feel so happy today"
+```
+
+### 9.5 Contoh Response
+```json
+{
+  "prediction": "Happy",
+  "confidence": 0.8523,
+  "probabilities": {
+    "Happy": 0.8523,
+    "Sad": 0.0712,
+    "Angry": 0.0401,
+    "Neutral": 0.0364
+  },
+  "inference_time_s": 1.234,
+  "va": {
+    "valence": 0.7123,
+    "arousal": 0.3456
+  },
+  "va_emotion_8": "Happy"
+}
+```

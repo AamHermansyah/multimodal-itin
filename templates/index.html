@@ -178,6 +178,116 @@
             max-height: 280px;
             object-fit: contain;
         }
+
+        /* ── Modal Popup ── */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.35s ease, visibility 0.35s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+
+        .modal-content {
+            position: relative;
+            width: 100%;
+            max-width: 520px;
+            max-height: 90vh;
+            overflow-y: auto;
+            transform: scale(0.85) translateY(30px);
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .modal-overlay.active .modal-content {
+            transform: scale(1) translateY(0);
+        }
+
+        .modal-content::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .modal-content::-webkit-scrollbar-thumb {
+            background: #C084FC;
+            border-radius: 999px;
+        }
+
+        /* ── Confetti particles ── */
+        .confetti-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 120px;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .confetti-piece {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            animation: confettiFall 1.4s ease-out forwards;
+            opacity: 0;
+        }
+
+        @keyframes confettiFall {
+            0% {
+                opacity: 1;
+                transform: translateY(-20px) rotate(0deg) scale(0);
+            }
+
+            40% {
+                opacity: 1;
+                transform: translateY(30px) rotate(180deg) scale(1.2);
+            }
+
+            100% {
+                opacity: 0;
+                transform: translateY(100px) rotate(360deg) scale(0.6);
+            }
+        }
+
+        .modal-close-btn {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.06);
+            transition: all 0.2s;
+            cursor: pointer;
+            border: none;
+            font-size: 1.1rem;
+            z-index: 10;
+        }
+
+        .modal-close-btn:hover {
+            background: rgba(0, 0, 0, 0.12);
+            transform: rotate(90deg) scale(1.1);
+        }
     </style>
 </head>
 
@@ -238,109 +348,119 @@
                     <!-- Text Input -->
                     <div>
                         <label for="text-input" class="block text-sm font-bold text-gray-600 mb-2">
-                            Teks Pendamping 📝 <span class="text-gray-400 font-normal">(opsional)</span>
+                            Teks Pendamping 📝 <span class="text-candy-pink font-bold">(wajib diisi)</span>
                         </label>
-                        <textarea id="text-input" rows="3"
+                        <textarea id="text-input" rows="3" required
                             placeholder="Tulis teks yang menggambarkan perasaan di gambar..."
                             class="w-full rounded-2xl border-2 border-candy-purple/20 focus:border-candy-purple focus:ring-2 focus:ring-candy-purple/20 p-4 bg-white/60 text-gray-700 placeholder-gray-300 resize-none transition-all outline-none font-nunito"></textarea>
+                        <p id="text-warning" class="hidden mt-1 text-xs text-candy-orange font-semibold">⚠️ Teks wajib
+                            diisi agar AI bisa menganalisis emosi dengan akurat!</p>
+                        <p class="mt-1 text-xs text-gray-400">💡 Model multimodal ini membutuhkan teks untuk
+                            menganalisis emosi bersama gambar.</p>
                     </div>
 
                     <!-- Submit Button -->
-                    <button type="submit" id="submit-btn" disabled
-                        class="w-full py-4 rounded-2xl font-bubble text-xl text-white transition-all duration-300
+                    <button type="submit" id="submit-btn" disabled class="w-full py-4 rounded-2xl font-bubble text-xl text-white transition-all duration-300
                                bg-gradient-to-r from-candy-pink via-candy-purple to-candy-blue
                                hover:shadow-lg hover:shadow-candy-purple/30 hover:scale-[1.02]
                                active:scale-95
-                               disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:shadow-none">
-                        🔮 Tebak Emosi!
+                               disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:shadow-none
+                               flex items-center justify-center gap-3">
+                        <span id="btn-icon">🔮</span>
+                        <span id="btn-text">Tebak Emosi!</span>
+                        <svg id="btn-spinner" class="hidden animate-spin h-6 w-6 text-white"
+                            xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
+                            </circle>
+                            <path class="opacity-75" fill="currentColor"
+                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
                     </button>
                 </form>
             </section>
 
-            <!-- Loading -->
-            <section id="loading-card"
-                class="hidden mt-6 bg-white/80 backdrop-blur-sm rounded-3xl p-8 card-shadow text-center">
-                <div class="flex flex-col items-center gap-4">
-                    <div class="spinner"></div>
-                    <p class="font-bubble text-xl text-candy-purple animate-pulse">🔍 AI sedang menganalisis...</p>
-                    <p class="text-gray-400 text-sm">Tunggu sebentar ya!</p>
-                </div>
-            </section>
-
-            <!-- Result -->
-            <section id="result-card" class="hidden mt-6 animate-slide-up">
-                <div class="bg-white/80 backdrop-blur-sm rounded-3xl p-6 md:p-8 card-shadow relative star-decoration">
-                    <h2 class="font-bubble text-2xl text-candy-green mb-5 flex items-center gap-2">
-                        <span>🎉</span> Hasil Prediksi
-                    </h2>
-
-                    <!-- Main result -->
-                    <div class="text-center py-4">
-                        <div id="result-emoji" class="emoji-result animate-pop"></div>
-                        <h3 id="result-label"
-                            class="font-bubble text-3xl mt-2 bg-gradient-to-r from-candy-orange to-candy-pink bg-clip-text text-transparent">
-                        </h3>
-                        <p id="result-confidence" class="text-gray-400 font-semibold mt-1"></p>
-                    </div>
-
-                    <!-- VA Info -->
-                    <div id="va-section" class="hidden mt-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-2xl p-4">
-                        <h4 class="font-bold text-gray-600 text-sm mb-2">📈 Valence-Arousal</h4>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div class="text-center">
-                                <span class="text-2xl">💕</span>
-                                <p class="text-xs text-gray-400 font-bold">Valence</p>
-                                <p id="va-valence" class="font-bold text-candy-pink text-lg"></p>
-                            </div>
-                            <div class="text-center">
-                                <span class="text-2xl">⚡</span>
-                                <p class="text-xs text-gray-400 font-bold">Arousal</p>
-                                <p id="va-arousal" class="font-bold text-candy-orange text-lg"></p>
-                            </div>
-                        </div>
-                        <p id="va-label" class="text-center text-sm text-candy-purple font-bold mt-2"></p>
-                    </div>
-
-                    <!-- Probability bars -->
-                    <div class="mt-5">
-                        <h4 class="font-bold text-gray-600 text-sm mb-3">📊 Semua Probabilitas</h4>
-                        <div id="prob-bars" class="space-y-2"></div>
-                    </div>
-
-                    <!-- Inference time -->
-                    <p id="inference-time" class="text-right text-xs text-gray-300 mt-4"></p>
-
-                    <!-- Try again -->
-                    <div class="text-center mt-5">
-                        <button id="try-again-btn" class="px-6 py-3 rounded-2xl font-bubble text-lg text-white
-                                    bg-gradient-to-r from-candy-green to-candy-blue
-                                    hover:shadow-lg hover:shadow-candy-green/30 hover:scale-105
-                                    active:scale-95 transition-all">
-                            🔄 Coba Lagi!
-                        </button>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Error -->
-            <section id="error-card" class="hidden mt-6 animate-slide-up">
-                <div
-                    class="bg-red-50/80 backdrop-blur-sm border-2 border-candy-red/20 rounded-3xl p-6 card-shadow text-center">
-                    <div class="text-4xl mb-2">😢</div>
-                    <h3 class="font-bubble text-xl text-candy-red">Oops! Ada Kesalahan</h3>
-                    <p id="error-message" class="text-gray-500 mt-2 text-sm"></p>
-                    <button id="error-retry-btn"
-                        class="mt-4 px-5 py-2 rounded-xl font-bold text-sm text-white bg-candy-red hover:bg-red-500 transition-colors">
-                        Coba Lagi
-                    </button>
-                </div>
-            </section>
         </main>
 
         <!-- Footer -->
         <footer class="text-center py-6 text-gray-500 text-sm font-semibold">
             <p>Made with 💖 — ITIN Emotion Classifier</p>
         </footer>
+    </div>
+
+    <!-- ════════════ RESULT MODAL POPUP ════════════ -->
+    <div id="result-modal" class="modal-overlay">
+        <div class="modal-backdrop" id="result-backdrop"></div>
+        <div class="modal-content bg-white rounded-3xl p-6 md:p-8 card-shadow relative overflow-y-auto">
+            <!-- Confetti -->
+            <div class="confetti-container" id="confetti-container"></div>
+            <!-- Close btn -->
+            <button class="modal-close-btn" id="modal-close-btn">✕</button>
+
+            <h2 class="font-bubble text-2xl text-candy-green mb-4 flex items-center gap-2">
+                <span>🎉</span> Hasil Prediksi
+            </h2>
+
+            <!-- Main result -->
+            <div class="text-center py-3">
+                <div id="result-emoji" class="emoji-result"></div>
+                <h3 id="result-label"
+                    class="font-bubble text-3xl mt-2 bg-gradient-to-r from-candy-orange to-candy-pink bg-clip-text text-transparent">
+                </h3>
+                <p id="result-confidence" class="text-gray-400 font-semibold mt-1"></p>
+            </div>
+
+            <!-- VA Info -->
+            <div id="va-section" class="hidden mt-3 bg-gradient-to-r from-blue-50 to-purple-50 rounded-2xl p-4">
+                <h4 class="font-bold text-gray-600 text-sm mb-2">📈 Valence-Arousal</h4>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="text-center">
+                        <span class="text-2xl">💕</span>
+                        <p class="text-xs text-gray-400 font-bold">Valence</p>
+                        <p id="va-valence" class="font-bold text-candy-pink text-lg"></p>
+                    </div>
+                    <div class="text-center">
+                        <span class="text-2xl">⚡</span>
+                        <p class="text-xs text-gray-400 font-bold">Arousal</p>
+                        <p id="va-arousal" class="font-bold text-candy-orange text-lg"></p>
+                    </div>
+                </div>
+                <p id="va-label" class="text-center text-sm text-candy-purple font-bold mt-2"></p>
+            </div>
+
+            <!-- Probability bars -->
+            <div class="mt-4">
+                <h4 class="font-bold text-gray-600 text-sm mb-3">📊 Semua Probabilitas</h4>
+                <div id="prob-bars" class="space-y-2"></div>
+            </div>
+
+            <!-- Inference time -->
+            <p id="inference-time" class="text-right text-xs text-gray-300 mt-3"></p>
+
+            <!-- Close button bottom -->
+            <div class="text-center mt-4">
+                <button id="try-again-btn" class="px-6 py-3 rounded-2xl font-bubble text-lg text-white
+                            bg-gradient-to-r from-candy-green to-candy-blue
+                            hover:shadow-lg hover:shadow-candy-green/30 hover:scale-105
+                            active:scale-95 transition-all">
+                    🔄 Coba Lagi!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════════ ERROR MODAL POPUP ════════════ -->
+    <div id="error-modal" class="modal-overlay">
+        <div class="modal-backdrop" id="error-backdrop"></div>
+        <div class="modal-content bg-white rounded-3xl p-6 md:p-8 card-shadow relative text-center">
+            <button class="modal-close-btn" id="error-close-btn">✕</button>
+            <div class="text-5xl mb-3">😢</div>
+            <h3 class="font-bubble text-xl text-candy-red">Oops! Ada Kesalahan</h3>
+            <p id="error-message" class="text-gray-500 mt-2 text-sm"></p>
+            <button id="error-retry-btn" class="mt-5 px-6 py-3 rounded-2xl font-bubble text-lg text-white bg-gradient-to-r from-candy-red to-candy-orange
+                       hover:shadow-lg hover:scale-105 active:scale-95 transition-all">
+                🔄 Coba Lagi
+            </button>
+        </div>
     </div>
 
     <script>
@@ -354,11 +474,17 @@
         const imageName = document.getElementById('image-name');
         const removeImageBtn = document.getElementById('remove-image');
         const submitBtn = document.getElementById('submit-btn');
-        const loadingCard = document.getElementById('loading-card');
-        const resultCard = document.getElementById('result-card');
-        const errorCard = document.getElementById('error-card');
+        const btnIcon = document.getElementById('btn-icon');
+        const btnText = document.getElementById('btn-text');
+        const btnSpinner = document.getElementById('btn-spinner');
+        const resultModal = document.getElementById('result-modal');
+        const errorModal = document.getElementById('error-modal');
         const tryAgainBtn = document.getElementById('try-again-btn');
         const errorRetryBtn = document.getElementById('error-retry-btn');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+        const errorCloseBtn = document.getElementById('error-close-btn');
+        const resultBackdrop = document.getElementById('result-backdrop');
+        const errorBackdrop = document.getElementById('error-backdrop');
 
         let selectedFile = null;
 
@@ -409,6 +535,20 @@
             if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
         });
 
+        function updateSubmitState() {
+            const hasImage = !!selectedFile;
+            const hasText = textInput.value.trim().length > 0;
+            submitBtn.disabled = !(hasImage && hasText);
+
+            // Show/hide text warning
+            const textWarning = document.getElementById('text-warning');
+            if (hasImage && !hasText) {
+                textWarning.classList.remove('hidden');
+            } else {
+                textWarning.classList.add('hidden');
+            }
+        }
+
         function handleFile(file) {
             if (!file || !file.type.startsWith('image/')) return;
             selectedFile = file;
@@ -418,10 +558,12 @@
                 imageName.textContent = file.name;
                 uploadPlaceholder.classList.add('hidden');
                 imagePreview.classList.remove('hidden');
-                submitBtn.disabled = false;
+                updateSubmitState();
             };
             reader.readAsDataURL(file);
         }
+
+        textInput.addEventListener('input', updateSubmitState);
 
         removeImageBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -429,18 +571,20 @@
             imageInput.value = '';
             uploadPlaceholder.classList.remove('hidden');
             imagePreview.classList.add('hidden');
-            submitBtn.disabled = true;
+            updateSubmitState();
         });
 
         // ─── Form Submit ───
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (!selectedFile) return;
+            if (!selectedFile || !textInput.value.trim()) return;
 
-            // Show loading
-            resultCard.classList.add('hidden');
-            errorCard.classList.add('hidden');
-            loadingCard.classList.remove('hidden');
+            // Show loading in button
+            closeModal(resultModal);
+            closeModal(errorModal);
+            btnIcon.classList.add('hidden');
+            btnText.textContent = 'Menganalisis...';
+            btnSpinner.classList.remove('hidden');
             submitBtn.disabled = true;
 
             const formData = new FormData();
@@ -457,10 +601,40 @@
             } catch (err) {
                 showError(err.message || 'Terjadi kesalahan. Coba lagi!');
             } finally {
-                loadingCard.classList.add('hidden');
-                submitBtn.disabled = !selectedFile;
+                btnSpinner.classList.add('hidden');
+                btnIcon.classList.remove('hidden');
+                btnText.textContent = 'Tebak Emosi!';
+                updateSubmitState();
             }
         });
+
+        // ─── Modal helpers ───
+        function openModal(modal) {
+            document.body.style.overflow = 'hidden';
+            modal.classList.add('active');
+        }
+        function closeModal(modal) {
+            modal.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        // ─── Confetti burst ───
+        function spawnConfetti() {
+            const container = document.getElementById('confetti-container');
+            container.innerHTML = '';
+            const colors = ['#FF6B9D', '#C084FC', '#60A5FA', '#4ADE80', '#FACC15', '#FB923C'];
+            for (let i = 0; i < 30; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                piece.style.left = Math.random() * 100 + '%';
+                piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.animationDelay = (Math.random() * 0.5) + 's';
+                piece.style.width = (6 + Math.random() * 8) + 'px';
+                piece.style.height = (6 + Math.random() * 8) + 'px';
+                piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+                container.appendChild(piece);
+            }
+        }
 
         // ─── Show Result ───
         function showResult(data) {
@@ -506,11 +680,10 @@
                     </div>
                 `;
                 probBars.appendChild(bar);
-                // Animate bar width
                 requestAnimationFrame(() => {
                     setTimeout(() => {
                         bar.querySelector('.prob-bar').style.width = `${pct}%`;
-                    }, 100 + idx * 80);
+                    }, 200 + idx * 100);
                 });
             });
 
@@ -518,23 +691,34 @@
             document.getElementById('inference-time').textContent =
                 `⏱️ ${data.inference_time_s}s`;
 
-            resultCard.classList.remove('hidden');
+            openModal(resultModal);
+            spawnConfetti();
         }
 
         // ─── Show Error ───
         function showError(message) {
             document.getElementById('error-message').textContent = message;
-            errorCard.classList.remove('hidden');
+            openModal(errorModal);
         }
 
-        // ─── Try Again ───
-        tryAgainBtn.addEventListener('click', () => {
-            resultCard.classList.add('hidden');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
-        errorRetryBtn.addEventListener('click', () => {
-            errorCard.classList.add('hidden');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+        // ─── Close modals ───
+        function closeResultModal() { closeModal(resultModal); }
+        function closeErrorModal() { closeModal(errorModal); }
+
+        tryAgainBtn.addEventListener('click', closeResultModal);
+        modalCloseBtn.addEventListener('click', closeResultModal);
+        resultBackdrop.addEventListener('click', closeResultModal);
+
+        errorRetryBtn.addEventListener('click', closeErrorModal);
+        errorCloseBtn.addEventListener('click', closeErrorModal);
+        errorBackdrop.addEventListener('click', closeErrorModal);
+
+        // ESC to close
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeResultModal();
+                closeErrorModal();
+            }
         });
     </script>
 </body>

@@ -218,19 +218,25 @@ async def health_check():
 @app.post("/predict")
 async def predict(
     image: UploadFile = File(..., description="Image file (PNG/JPG/BMP)"),
-    text: str = Form("", description="Text input associated with the image (optional)"),
+    text: str = Form(..., description="Text input associated with the image (required)"),
 ):
     """
     Predict emotion from image + text.
 
     - **image**: Upload gambar (wajib)
-    - **text**: Teks terkait gambar (opsional, default kosong)
+    - **text**: Teks terkait gambar (wajib — model multimodal membutuhkan teks)
 
     Returns:
         JSON with prediction, confidence, probabilities, and VA info.
     """
     if not state.get("model"):
         raise HTTPException(status_code=503, detail="Model belum di-load. Coba lagi nanti.")
+
+    if not text or not text.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Teks wajib diisi. Model multimodal membutuhkan input teks untuk menganalisis emosi dengan akurat."
+        )
 
     start_time = time.time()
 

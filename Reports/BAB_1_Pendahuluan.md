@@ -27,55 +27,47 @@ Sesuai dengan rancangan pada BAB 2 dan BAB 3, keluaran utama sistem tetap berupa
 
 ## 1.2 Rumusan Masalah
 
-Berdasarkan latar belakang yang telah dipaparkan, rumusan masalah dalam penelitian ini adalah sebagai berikut:
-
-1. Bagaimana merancang dan membangun sistem klasifikasi emosi berbasis gambar coretan anak yang mengintegrasikan fitur visual, tekstual, dan *Valence-Arousal* menggunakan arsitektur ITIN?
-2. Bagaimana pengaruh integrasi fitur *Valence-Arousal* terhadap tingkat akurasi klasifikasi emosi bila dibandingkan dengan pendekatan yang hanya mengandalkan fitur visual dan tekstual?
-3. Bagaimana perbandingan performa sistem yang diusulkan terhadap model *baseline* ITIN tanpa penyertaan fitur *Valence-Arousal*?
+Berdasarkan latar belakang yang telah diuraikan, rumusan masalah dalam penelitian ini adalah sebagai berikut:
+1. Bagaimana merancang sistem klasifikasi emosi berbasis gambar coretan anak menggunakan pendekatan multimodal dengan arsitektur *Image-Text Interaction Network* (ITIN)?
+2. Bagaimana mengekstrak dan mengintegrasikan fitur *Valence-Arousal* sebagai pengayaan representasi emosi ke dalam arsitektur fusi ITIN?
+3. Bagaimana mengukur performa fungsionalitas sistem klasifikasi menggunakan metrik evaluasi standar?
+4. Bagaimana mengukur tingkat akurasi dan membandingkan performa sistem yang diusulkan terhadap model *baseline* (tanpa fitur *Valence-Arousal*)?
 
 ---
 
 ## 1.3 Tujuan Penelitian
 
-Penelitian ini memiliki tujuan sebagai berikut:
-
-1. **Tujuan Umum**: Mengembangkan sistem klasifikasi emosi diskret berbasis gambar coretan anak dengan pendekatan multimodal yang mengintegrasikan fitur *Valence-Arousal* sebagai pengayaan kontinu.
-2. **Tujuan Khusus**:
-   - Mengimplementasikan arsitektur ITIN (*Image-Text Interaction Network*) untuk fusi informasi visual dan tekstual dari data coretan anak.
-   - Mengembangkan model regresi *Valence-Arousal* berbasis RoBERTa untuk mengekstrak fitur afektif dari teks refleksi.
-   - Mengintegrasikan fitur *Valence-Arousal* ke dalam arsitektur ITIN guna memperkaya representasi laten emosi.
-   - Mengevaluasi performa sistem yang dikembangkan dengan menggunakan metrik klasifikasi standar serta membandingkannya terhadap varian *baseline*.
+Adapun tujuan dari penelitian ini adalah sebagai berikut:
+1. Merancang sistem klasifikasi emosi berbasis gambar coretan anak menggunakan pendekatan multimodal dengan arsitektur *Image-Text Interaction Network* (ITIN).
+2. Mengekstrak dan mengintegrasikan fitur *Valence-Arousal* sebagai pengayaan representasi emosi ke dalam arsitektur fusi ITIN agar fusi informasi visual dan tekstual menjadi lebih akurat.
+3. Mengukur performa fungsionalitas sistem klasifikasi menggunakan metrik evaluasi standar untuk memastikan seluruh performa deteksi emosi berjalan dengan baik secara empirikal.
+4. Mengukur tingkat akurasi dan membandingkan performa sistem yang diusulkan terhadap model *baseline* (tanpa fitur *Valence-Arousal*) guna membuktikan secara komparatif signifikansi peningkatan akurasi dari integrasi tersebut.
 
 ---
 
 ## 1.4 Manfaat Penelitian
 
-### 1.4.1 Manfaat Teoritis
-
-1. **Kontribusi Ilmiah**: Penelitian ini memberikan kontribusi pada ranah *affective computing* dan *multimodal learning* dengan mengusulkan kerangka kerja baru yang mengintegrasikan fitur *Valence-Arousal* ke dalam arsitektur fusi untuk klasifikasi emosi anak.
-2. **Pengayaan Literatur**: Memperkaya literatur akademik mengenai analisis komputasional terhadap gambar coretan anak, khususnya dalam skenario pembelajaran multimodal.
-3. **Validasi Model Dimensional**: Hasil riset ini memvalidasi efektivitas penggunaan model emosi dimensional (Russell, 1980) dalam kerangka inferensi otomatis.
-
-### 1.4.2 Manfaat Praktis
-
-1. **Asesmen Psikologis**: Model komputasi yang dihasilkan dapat dimanfaatkan sebagai perangkat pendukung keputusan klinis (*clinical decision support system*) bagi psikolog dan konselor dalam mendeteksi kondisi emosional anak secara lebih objektif.
-2. **Pendidikan**: Tenaga pendidik berpotensi memanfaatkan sistem ini untuk mengevaluasi kesejahteraan emosional siswa berdasarkan aktivitas seni di kelas.
-3. **Kesehatan Mental Anak**: Sistem dapat berperan dalam deteksi dini (*screening*) masalah kesehatan mental pada populasi anak-anak, seperti risiko depresi atau kecemasan.
-4. **Pengembangan Teknologi Komputasi**: Metodologi ini dapat diadopsi sebagai *baseline* operasional untuk merancang sistem deteksi afektif pada lintas domain aplikasi.
+Adapun manfaat penelitian ini adalah sebagai berikut:
+1. Penelitian ini memberikan kontribusi teoritis pada ranah *affective computing* dan *multimodal learning* dengan mengusulkan kerangka kerja baru yang mengintegrasikan fitur *Valence-Arousal* ke dalam arsitektur fusi untuk klasifikasi emosi anak.
+2. Penelitian ini diharapkan dapat memperkaya literatur akademik mengenai analisis komputasional terhadap gambar coretan anak, khususnya dalam skenario pembelajaran multimodal.
+3. Hasil riset ini divalidasi mampu membuktikan efektivitas penggunaan model emosi dimensional dalam skema kerangka inferensi otomatis.
+4. Model komputasi yang dihasilkan dapat dimanfaatkan sebagai perangkat pendukung keputusan klinis (*clinical decision support system*) bagi psikolog dan konselor dalam mendeteksi kondisi emosional anak secara berdasar dan lebih objektif.
+5. Tenaga pendidik berpotensi memanfaatkan sistem terotomatisasi ini sebagai piranti luaran untuk mengevaluasi parameter kesejahteraan emosional siswa berdasarkan aktivitas seni di kelas.
+6. Sistem yang dikembangkan diharapkan dapat merintis jalur deteksi dini (*screening*) masalah kesehatan mental tersembunyi pada populasi anak-anak, seperti risiko depresi atau disorientasi kecemasan.
+7. Metodologi arsitektur silang modal yang diusulkan dapat diadopsi sebagai parameter *baseline* operasional bagi pengembang lain untuk merancang sistem pendeteksi afeksi pada lintas domain aplikasi.
 
 ---
 
 ## 1.5 Batasan Masalah
 
-Guna menjaga fokus serta kelayakan penelitian, ditetapkan mekanisme pembatasan masalah sebagai berikut:
-
-1. **Dataset Dataset**: Penelitian ini menggunakan dataset publik KIDO (Çiftçi et al., 2021) yang berisikan gambar coretan anak dengan dua label kelas emosi: *happy* dan *sad*.
-2. **Modalitas**: Sistem hanya mengekstraksi dan memproses dua modalitas masukan utama: (1) gambar coretan anak dan (2) teks refleksi anak berbahasa Inggris.
-3. **Arsitektur**: Arsitektur yang diaplikasikan berakar pada modifikasi fusi ITIN (Shen et al., 2021) dengan penambahan komponen ekstraksi *Valence-Arousal*.
-4. **Fitur Temporal Afektif**: Nilai regresi *Valence-Arousal* dihasilkan dari model eksternal yang terlatih pada dataset EmoBank (Buechel & Hahn, 2017), bukan dari anotasi pakar secara manual.
-5. **Evaluasi**: Pengujian model dilakukan pada data uji (*test set*) sebesar 15% dari total sampel dengan evaluasi berdasarkan metrik keberhasilan klasifikasi standar (misalnya Akurasi, *Precision*, *Recall*, *F1-Score*).
-6. **Pemrosesan Bahasa Alami**: Modul ekstraksi linguistik sepenuhnya dibatasi pada korpus teks berbahasa Inggris.
-7. **Populasi Target**: Lingkup ekstraksi berfokus pada hasil karya senirupa (coretan) individu pada rentang usia 6-14 tahun sesuai demografi dataset rujukan.
+Adapun batasan masalah dalam penelitian ini adalah sebagai berikut:
+1. Penelitian ini secara spesifik berfokus pada penggunaan dataset publik KIDO yang berisikan gambar coretan anak dengan dua sumbu label kelas emosi penentu, yaitu *happy* dan *sad*.
+2. Sistem eksekusi hanya dirancang untuk mengekstraksi dan memproses dua modalitas masukan utama, yakni piksel gambar coretan anak dan sintaksis teks refleksi anak yang ditranslasikan ke dalam bahasa Inggris.
+3. Arsitektur desain yang diaplikasikan di dalam simulasi komputasi berakar pada rancang modifikasi fusi ITIN yang didampingi dengan penambahan sub-modul ekstraksi kontinu *Valence-Arousal*.
+4. Kalkulasi regresi angka laten *Valence-Arousal* sepenuhnya bersumber dari proyeksi model eksternal yang di- *pre-train* pada korpus anotasi EmoBank, dan tidak divalidasi ulang via kurasi anotator pakar kognisi secara manual.
+5. Restriksi pengujian ekuilibrium model dilangsungkan ketat pada proporsi subset data uji (*test set*) sebesar 15% dari total sampel yang ada, merujuk eksklusif pada evaluasi metrik diskursus standar pengukuran (akurasi, *precision*, *recall*, dan *F1-score*).
+6. Proses penerjemahan fitur pemrosesan bahasa alami atau pengolahan linguistik modul semata-mata dibatasi pada pembacaan perbendaharaan leksikon berbahasa Inggris.
+7. Populasi target dan sampel data yang mendasari hasil validasi hanya mempresentasikan individu pembuat coretan yang berada direntang populasi uji anak usia 6-14 tahun sesuai rekam jejak bawaan dataset.
 
 ---
 

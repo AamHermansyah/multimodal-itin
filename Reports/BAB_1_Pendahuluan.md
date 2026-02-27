@@ -5,113 +5,103 @@
 
 ## 1.1 Latar Belakang
 
-Emosi merupakan aspek fundamental dalam kehidupan manusia yang memengaruhi perilaku, pengambilan keputusan, dan interaksi sosial (Scherer, 2005). Kemampuan dalam mengenali dan memahami emosi, baik pada diri sendiri maupun orang lain, merupakan keterampilan penting dalam berbagai konteks, termasuk pendidikan, kesehatan mental, dan perkembangan anak (Malchiodi, 1998). Pada anak-anak, ekspresi emosi sering kali sulit diungkapkan secara verbal dengan optimal, sehingga diperlukan pendekatan alternatif untuk memahami kondisi emosional mereka (Driessnack, 2005).
+Emosi merupakan elemen fundamental dalam psikologi manusia yang mendasari perilaku, pengambilan keputusan, dan interaksi sosial sehari-hari (Scherer, 2005). Dalam penelitian komputasi afektif, pemodelan emosi kini telah berkembang dari awalnya hanya label diskret menuju model dimensional seperti Valence-Arousal yang memetakan emosi dalam rentang kontinu kesenangan dan aktivasi (Russell, 1980). Penggunaan dimensi Valence-Arousal dinilai lebih mampu dalam menangkap nuansa emosional yang lebih rumit dan mendalam, yang sering kali tidak dapat diwakili secara akurat hanya melalui kategori emosi sederhana (Mohammad, 2016). Hal ini menjadi sangat penting terutama ketika saat berhadapan dengan ekspresi anak-anak yang memiliki kompleksitas afektif tinggi namun keterbatasan dalam komunikasi verbal secara langsung (Driessnack, 2005).
 
-Gambar coretan anak (*children's drawings*) telah lama dimanfaatkan sebagai instrumen asesmen psikologis karena anak-anak cenderung mengekspresikan perasaan dan emosi mereka melalui aktivitas menggambar (Malchiodi, 1998; Koppitz, 1968). Studi dalam bidang psikologi perkembangan menunjukkan bahwa elemen-elemen visual dalam gambar anak, seperti penggunaan warna, bentuk, dan komposisi, mampu merepresentasikan kondisi emosional anak (Burkitt et al., 2003; Jolley et al., 2004). Namun, analisis gambar anak yang dilakukan secara manual oleh psikolog atau konselor memerlukan waktu yang lama serta berpotensi memunculkan subjektivitas (Brechet et al., 2007).
+Anak-anak sering menggunakan aktivitas proyeksi diri seperti menggambar coretan visual untuk mengekspresikan kondisi internal dan representasi mental mereka (Jolley, 2010). Coretan ini dipengaruhi oleh persepsi, ingatan, dan pengalaman sosial anak, sehingga sangat membantu psikolog memahami kesejahteraan emosional mereka (Malchiodi, 1998). Beberapa penelitian menunjukkan bahwa anak-anak dapat menggambarkan emosi dasar mereka dengan isyarat grafis pada gambar figur manusia, dan kemampuan ini berkembang seiring usia (Brechet dkk., 2007). Namun, interpretasi manual oleh profesional seringkali memakan waktu yang lama, membutuhkan keterampilan khusus, dan rentan terhadap bias dan subjektivitas pengamat (Khlaif dkk., 2025; Fabris dkk., 2023). Tantangan utama dalam analisis otomatis adalah bagaimana mengekstraksi informasi laten dari elemen visual yang bersifat abstrak secara objektif dan efisien.
 
-Perkembangan teknologi kecerdasan buatan (*Artificial Intelligence* atau AI), khususnya *deep learning*, membuka peluang untuk mengotomatisasi proses klasifikasi emosi pada gambar coretan anak (LeCun et al., 2015). Beberapa penelitian terdahulu telah berupaya mengembangkan sistem klasifikasi emosi berbasis gambar anak menggunakan pendekatan *Convolutional Neural Network* (CNN) dengan hasil yang menjanjikan (Çiftçi et al., 2021; Sauter et al., 2020). Çiftçi et al. (2021) mengembangkan dataset KIDO (*Children's Drawings Dataset*) yang berisi 10.860 gambar coretan dari 5.430 siswa berusia 6-14 tahun dan mengimplementasikan arsitektur CNN untuk klasifikasi kelas emosi *happy* dan *sad*.
+Upaya penelitian telah dilakukan oleh Ciftci dkk. (2025) yang memperkenalkan dataset KIDO mencakup 10.860 gambar coretan pindaian dari 5.430 siswa di negara Turki. Penelitian tersebut menunjukkan bahwa kecerdasan buatan mampu mendeteksi emosi anak dengan tingkat keberhasilan yang sangat baik, di mana penggunaan arsitektur CNN seperti DenseNet121 mampu mencapai skor F1 hingga 79,03% pada data gambar, serta model ALBERT berbasis transformer yang mencapai akurasi klasifikasi teks sebesar 97,47%. Namun, penelitian ini memiliki kekurangan utama yakni pendekatannya yang masih bersifat unimodal, di mana pengolahan gambar dan teks refleksi dilakukan secara independen sehingga hubungan timbal balik antar modalitas belum tereksplorasi. Keterbatasan ini menyebabkan sistem belum dapat menangkap konteks emosional secara utuh melalui sinkronisasi fitur visual-tekstual.
 
-Meskipun demikian, pendekatan berbasis CNN pada studi-studi tersebut memiliki keterbatasan karena hanya berfokus pada informasi visual dari gambar tanpa mempertimbangkan konteks tekstual penyertanya (Baltrusaitis et al., 2019). Pada kenyataannya, dataset KIDO tidak hanya menyediakan gambar, tetapi juga teks refleksi yang ditulis oleh anak-anak untuk menjelaskan alasan gambar mereka merepresentasikan emosi tertentu (Çiftçi et al., 2021). Informasi tekstual ini sangat berharga karena dapat memberikan konteks tambahan yang tidak termuat secara eksplisit pada analisis visual semata (Kiela et al., 2019).
+Di sisi lain, Zhu dkk. (2022) mengembangkan model multimodal Image-Text Interaction Network (ITIN) yang berfokus pada proses penyelarasan antara wilayah afektif pada citra dan representasi kata dalam teks melalui mekanisme interaksi lintas-modal, seperti cross-modal alignment dan adaptive cross-modal gating. Penelitian tersebut berhasil membuktikan efektivitas ITIN dalam menangkap interaksi lintas modalitas, di mana pada pengujian menggunakan dataset MVSA-Single, model ini mampu mencapai tingkat akurasi sebesar 75,19% dan skor F1 sebesar 74,97%, yang mengungguli metode state-of-the-art lainnya seperti MVAN. Keunggulan utama dari arsitektur ini terletak pada kemampuannya untuk menyelaraskan fragmen lokal dari modalitas yang berbeda secara otomatis sehingga dapat menyaring informasi yang tidak relevan. Namun, model ITIN yang dikembangkan masih memiliki kekurangan karena hanya terbatas pada klasifikasi sentimen diskret dan belum mengimplementasikan multimodal continuous emotion intensity secara langsung. Keterbatasan ini menyebabkan dimensi intensitas emosi yang lebih granular belum terwakili secara optimal dalam proses fusi modalitas.
 
-Pendekatan *multimodal learning* hadir sebagai solusi untuk mengintegrasikan informasi dari berbagai modalitas, seperti visual dan tekstual, guna menghasilkan representasi yang lebih kaya dan akurat (Baltrusaitis et al., 2019; Liang et al., 2022). Dalam konteks klasifikasi emosi, fusi multimodal telah terbukti mampu memberikan performa yang lebih unggul dibandingkan dengan pendekatan unimodal pada berbagai dataset tolok ukur (*benchmark dataset*) (Gandhi et al., 2022; Zadeh et al., 2017).
+Dalam implementasi sistem ITIN, penggunaan model ResNet sebagai pengekstraksi fitur visual memiliki keunggulan dalam melatih jaringan yang sangat dalam tanpa mengalami masalah degradasi gradien berkat shortcut connections, sehingga efektif untuk ekstraksi fitur tekstur pada gambar (He dkk., 2016). Namun, ResNet memiliki kekurangan yaitu kesulitan dalam menangkap hubungan spasial global dan dependensi jarak jauh antar elemen gambar jika dibandingkan dengan model berbasis transformer (Dosovitskiy dkk., 2021). Untuk pengolahan teks, model BERT memiliki kelebihan dalam menangkap konteks dua arah secara simultan yang menghasilkan akurasi klasifikasi teks yang sangat tinggi (Devlin dkk., 2019). Akan tetapi, BERT memiliki kekurangan berupa kebutuhan sumber daya komputasi yang sangat besar serta keterbatasan pada panjang urutan teks yang dapat diproses secara efisien dalam satu waktu (Poria dkk., 2017).
 
-Salah satu arsitektur multimodal yang teruji efektivitasnya adalah *Image-Text Interaction Network* (ITIN) yang diusulkan oleh Shen et al. (2021). ITIN menerapkan mekanisme *cross-modal attention* untuk menyelaraskan informasi visual dan tekstual, sehingga model dapat menangkap interaksi kompleks antar-modalitas. Arsitektur ini telah menunjukkan performa unggul pada tugas-tugas multimodal seperti *image retrieval* dan *visual question answering* (Shen et al., 2021). Keunggulan utama ITIN terletak pada kemampuannya untuk melakukan *two-stage alignment* serta *adaptive gating* yang dapat menyaring fiksasi (*noise*) dan memperkuat sinyal relevan dari masing-masing modalitas.
+Kelemahan pada ResNet dalam menangkap hubungan spasial global dapat diatasi melalui penggabungan fitur global yang mengekstraksi konteks citra secara menyeluruh (Dosovitskiy dkk., 2021). Selain itu, efisiensi ekstraksi fitur lokal dapat ditingkatkan melalui deteksi wilayah berbasis bounding box yang memfokuskan model pada elemen visual yang relevan, sehingga informasi laten pada gambar dapat ditangkap secara lebih objektif (Anderson dkk., 2018). Sementara itu, keterbatasan model berbasis transformer dalam menangkap konteks urutan teks secara mendalam dapat diperkuat dengan penggunaan Bidirectional Gated Recurrent Unit (BiGRU) untuk merangkum informasi kontekstual yang lebih kaya (Poria dkk., 2017). Masalah penyelarasan antara elemen visual dan tekstual disempurnakan melalui mekanisme fusi lintas modal yang menggunakan QKV Attention dan Adaptive Gating untuk menyaring informasi yang tidak selaras (noise) serta memperkuat sinyal yang saling berkaitan antar modalitas (Zhu dkk., 2022).
 
-Selain fusi multimodal, representasi emosi juga dapat ditingkatkan dengan memanfaatkan model emosi dimensional. Russell (1980) memperkenalkan *Circumplex Model of Affect* yang memetakan emosi dalam dua dimensi kontinu: *Valence* (tingkat kesenangan) dan *Arousal* (tingkat aktivasi). Model ini telah diadopsi secara luas dalam kajian *affective computing* karena kemampuannya dalam menangkap nuansa afektif yang lebih mendalam dibandingkan label diskret (Mohammad, 2016; Buechel & Hahn, 2017). Integrasi fitur *Valence-Arousal* ke dalam sistem klasifikasi emosi dihipotesiskan mampu meningkatkan akurasi spesifik karena menyajikan informasi afektif yang lebih granular (Poria et al., 2017).
+Arsitektur ITIN yang menggabungkan kedua modalitas tersebut memiliki kelebihan berupa kemampuan melakukan adaptive gating untuk menyaring informasi yang tidak selaras antara gambar dan teks, sehingga memperkuat sinyal relevan selama proses klasifikasi (Zhu dkk., 2022). Meski demikian, ITIN memiliki kekurangan yaitu performanya sangat bergantung pada kualitas deteksi wilayah objek (region proposals) di awal proses, dimana jika teks tidak mendeskripsikan elemen visual secara eksplisit, maka efektivitas penyelarasan akan menurun (Anderson dkk., 2018). Selain itu, kompleksitas model ini jauh lebih tinggi dibandingkan model fusi sederhana (Gandhi dkk., 2023).
 
-Berdasarkan tinjauan tersebut, penelitian ini mengusulkan pengembangan sistem klasifikasi emosi berbasis gambar coretan anak menggunakan pendekatan multimodal berarsitektur ITIN yang diperkaya dengan fitur *Valence-Arousal*. Kebaruan (*novelty*) dari penelitian ini terletak pada integrasi tiga sumber informasi: (1) fitur visual dari gambar, (2) fitur tekstual dari teks refleksi anak, dan (3) fitur afektif berkelanjutan (*continuous affective features*) berupa nilai *Valence-Arousal*. Pemodelan ini diharapkan mampu menjawab keterbatasan penelitian-penelitian sebelumnya yang mayoritas mengandalkan pendekatan unimodal dengan label emosi diskret.
+Integrasi Valence-Arousal ke dalam kerangka Image-Text Interaction Network (ITIN) menjadi sangat penting karena model ITIN pada dasarnya dirancang untuk menyelaraskan fitur modalitas yang berbeda secara adaptif, namun masih sering terbatas pada label emosi yang kaku. Dengan menyatukan dimensi kontinu ini, sistem dapat menangkap kedalaman sentimen yang lebih luas, sehingga menjawab kebutuhan akan analisis yang lebih sensitif terhadap konteks emosional anak. Penggunaan model dimensional Valence-Arousal memiliki kelebihan utama dalam menyediakan representasi matematis yang mampu membedakan emosi dengan tingkat intensitas yang bervariasi meskipun berada dalam kategori yang sama (Lee dkk., 2022). Namun, model ini juga memiliki kekurangan berupa tingkat kompleksitas yang tinggi dalam proses anotasi data dan interpretasi fitur jika dibandingkan dengan kategori diskret (Buechel & Hahn, 2017).
 
-Sesuai dengan rancangan pada BAB 2 dan BAB 3, keluaran utama sistem tetap berupa klasifikasi emosi diskret (kelas *happy* dan *sad*). Nilai *Valence-Arousal* diimplementasikan murni sebagai fitur pengayaan kontinu guna memperkuat representasi emosi, bukan sebagai target prediktif pengganti dari sistem klasifikasi utama.
+Berdasarkan kesenjangan tersebut, penelitian ini mengusulkan sebuah model klasifikasi emosi pada coretan anak dengan mengintegrasikan fitur afektif kontinu Valence-Arousal ke dalam multimodal ITIN. Kebaruan dari penelitian ini terletak pada penggabungan tiga sumber informasi utama, yakni fitur visual dari gambar, fitur tekstual dari refleksi anak, dan nilai Valence-Arousal sebagai fitur pengayaan. Pendekatan ini diharapkan dapat menghasilkan sistem pendeteksi emosi yang lebih robust, akurat, dan mampu menangkap intensitas perasaan anak secara lebih objektif untuk membantu praktisi pendidikan maupun kesehatan mental.
 
 ---
 
 ## 1.2 Rumusan Masalah
 
-Berdasarkan latar belakang yang telah diuraikan, rumusan masalah dalam penelitian ini adalah sebagai berikut:
-1. Bagaimana merancang sistem klasifikasi emosi berbasis gambar coretan anak menggunakan pendekatan multimodal dengan arsitektur *Image-Text Interaction Network* (ITIN)?
-2. Bagaimana mengekstrak dan mengintegrasikan fitur *Valence-Arousal* sebagai pengayaan representasi emosi ke dalam arsitektur fusi ITIN?
-3. Bagaimana mengukur performa fungsionalitas sistem klasifikasi menggunakan metrik evaluasi standar?
-4. Bagaimana mengukur tingkat akurasi dan membandingkan performa sistem yang diusulkan terhadap model *baseline* (tanpa fitur *Valence-Arousal*)?
+Berdasarkan latar belakang tersebut, rumusan masalah dalam penelitian ini adalah:
+1. Bagaimana mengembangkan arsitektur klasifikasi emosi coretan anak berbasis ITIN dengan integrasi Valence-Arousal guna mengatasi subjektivitas interpretasi manual dan keterbatasan model emosi diskret?
+2. Bagaimana pengaruh integrasi fitur afektif kontinu Valence-Arousal terhadap peningkatan akurasi dan pemahaman nuansa emosional dibandingkan dengan model multimodal standar?
+3. Sejauh mana model yang diusulkan mampu menyelaraskan interaksi antara elemen visual pada gambar coretan dan teks refleksi anak untuk menentukan label emosi yang tepat?
 
 ---
 
 ## 1.3 Tujuan Penelitian
 
-Adapun tujuan dari penelitian ini adalah sebagai berikut:
-1. Merancang sistem klasifikasi emosi berbasis gambar coretan anak menggunakan pendekatan multimodal dengan arsitektur *Image-Text Interaction Network* (ITIN).
-2. Mengekstrak dan mengintegrasikan fitur *Valence-Arousal* sebagai pengayaan representasi emosi ke dalam arsitektur fusi ITIN agar fusi informasi visual dan tekstual menjadi lebih akurat.
-3. Mengukur performa fungsionalitas sistem klasifikasi menggunakan metrik evaluasi standar untuk memastikan seluruh performa deteksi emosi berjalan dengan baik secara empirikal.
-4. Mengukur tingkat akurasi dan membandingkan performa sistem yang diusulkan terhadap model *baseline* (tanpa fitur *Valence-Arousal*) guna membuktikan secara komparatif signifikansi peningkatan akurasi dari integrasi tersebut.
+Berdasarkan rumusan masalah yang telah diuraikan, tujuan dari penelitian ini yaitu sebagai berikut:
+1. Membangun model klasifikasi emosi multimodal yang mengintegrasikan fitur Valence-Arousal pada arsitektur ITIN untuk mengolah data gambar dan teks coretan anak.
+2. Mengevaluasi performa sistem dalam mengklasifikasikan emosi menjadi kelas happy dan sad dengan tingkat akurasi yang lebih optimal melalui pengayaan fitur afektif kontinu.
+3. Membuktikan efektivitas mekanisme cross-modal interaction dalam menyelaraskan pesan emosional antara gambar dan tulisan refleksi anak pada dataset KIDO.
 
 ---
 
 ## 1.4 Manfaat Penelitian
 
-Adapun manfaat penelitian ini adalah sebagai berikut:
-1. Penelitian ini memberikan kontribusi teoritis pada ranah *affective computing* dan *multimodal learning* dengan mengusulkan kerangka kerja baru yang mengintegrasikan fitur *Valence-Arousal* ke dalam arsitektur fusi untuk klasifikasi emosi anak.
-2. Penelitian ini diharapkan dapat memperkaya literatur akademik mengenai analisis komputasional terhadap gambar coretan anak, khususnya dalam skenario pembelajaran multimodal.
-3. Hasil riset ini divalidasi mampu membuktikan efektivitas penggunaan model emosi dimensional dalam skema kerangka inferensi otomatis.
-4. Model komputasi yang dihasilkan dapat dimanfaatkan sebagai perangkat pendukung keputusan klinis (*clinical decision support system*) bagi psikolog dan konselor dalam mendeteksi kondisi emosional anak secara berdasar dan lebih objektif.
-5. Tenaga pendidik berpotensi memanfaatkan sistem terotomatisasi ini sebagai piranti luaran untuk mengevaluasi parameter kesejahteraan emosional siswa berdasarkan aktivitas seni di kelas.
-6. Sistem yang dikembangkan diharapkan dapat merintis jalur deteksi dini (*screening*) masalah kesehatan mental tersembunyi pada populasi anak-anak, seperti risiko depresi atau disorientasi kecemasan.
-7. Metodologi arsitektur silang modal yang diusulkan dapat diadopsi sebagai parameter *baseline* operasional bagi pengembang lain untuk merancang sistem pendeteksi afeksi pada lintas domain aplikasi.
+Adapun manfaat dari penelitian ini yaitu:
+1. Memberikan kontribusi teoritis pada ranah affective computing mengenai pentingnya pemodelan emosi dimensional dalam memperkuat sistem inferensi multimodal.
+2. Menghasilkan purwarupa sistem pendeteksi dini (screening) masalah kesehatan mental anak yang lebih objektif melalui analisis coretan visual.
+3. Memberikan referensi teknis bagi pengembang kecerdasan buatan dalam merancang sistem yang mampu memahami intensitas afeksi pada lintas domain aplikasi.
 
 ---
 
 ## 1.5 Batasan Masalah
 
-Adapun batasan masalah dalam penelitian ini adalah sebagai berikut:
-1. Penelitian ini secara spesifik berfokus pada penggunaan dataset publik KIDO yang berisikan gambar coretan anak dengan dua sumbu label kelas emosi penentu, yaitu *happy* dan *sad*.
-2. Sistem eksekusi hanya dirancang untuk mengekstraksi dan memproses dua modalitas masukan utama, yakni piksel gambar coretan anak dan sintaksis teks refleksi anak yang ditranslasikan ke dalam bahasa Inggris.
-3. Arsitektur desain yang diaplikasikan di dalam simulasi komputasi berakar pada rancang modifikasi fusi ITIN yang didampingi dengan penambahan sub-modul ekstraksi kontinu *Valence-Arousal*.
-4. Kalkulasi regresi angka laten *Valence-Arousal* sepenuhnya bersumber dari proyeksi model eksternal yang di- *pre-train* pada korpus anotasi EmoBank, dan tidak divalidasi ulang via kurasi anotator pakar kognisi secara manual.
-5. Restriksi pengujian ekuilibrium model dilangsungkan ketat pada proporsi subset data uji (*test set*) sebesar 15% dari total sampel yang ada, merujuk eksklusif pada evaluasi metrik diskursus standar pengukuran (akurasi, *precision*, *recall*, dan *F1-score*).
-6. Proses penerjemahan fitur pemrosesan bahasa alami atau pengolahan linguistik modul semata-mata dibatasi pada pembacaan perbendaharaan leksikon berbahasa Inggris.
-7. Populasi target dan sampel data yang mendasari hasil validasi hanya mempresentasikan individu pembuat coretan yang berada direntang populasi uji anak usia 6-14 tahun sesuai rekam jejak bawaan dataset.
+Untuk menjaga fokus dan kelayakan penelitian, ditetapkan batasan-batasan sebagai berikut:
+1. Penelitian ini menggunakan dataset publik KIDO dengan fokus pada dua kategori emosi utama saja, yaitu happy dan sad.
+2. Modalitas masukan terbatas pada gambar pindaian coretan tangan anak dan transkripsi teks refleksi dalam bahasa Inggris.
+3. Fitur Valence-Arousal diekstrak menggunakan model eksternal yang telah dilatih pada korpus emosi standar (seperti EmoBank).
+4. Evaluasi performa model dilakukan menggunakan metrik standar berupa akurasi, presisi, recall, dan skor F1 pada subset data uji sebesar 15%.
+5. Populasi target dan sampel data yang mendasari hasil validasi hanya mempresentasikan individu pembuat coretan yang berada direntang populasi uji anak usia 6-14 tahun sesuai rekam jejak bawaan dataset. 
 
 ---
 
 ## Daftar Pustaka
 
-Baltrusaitis, T., Ahuja, C., & Morency, L. P. (2019). Multimodal machine learning: A survey and taxonomy. *IEEE Transactions on Pattern Analysis and Machine Intelligence*, *41*(2), 423-443. https://doi.org/10.1109/TPAMI.2018.2798607
+Anderson, P., He, X., Buehler, C., Teney, D., Johnson, M., Gould, S., & Zhang, L. (2018). Bottom-up and top-down attention for image captioning and visual question answering. *Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition*, 6077–6086. https://doi.org/10.1109/CVPR.2018.00636
 
-Brechet, C., Baldy, R., & Picard, D. (2007). How do children draw houses? A study of fractional representation. *Swiss Journal of Psychology*, *66*(4), 227-235.
+Brechet, C., Picard, D., & Baldy, R. (2007). Expression of the emotions in the drawing of a man by the child from 5 to 11 years of age [Article in French]. *Canadian Journal of Experimental Psychology/Revue canadienne de psychologie expérimentale*, 61(2), 142–153. https://doi.org/10.1037/cjep2007015
 
-Buechel, S., & Hahn, U. (2017). EmoBank: Studying the impact of annotation perspective and representation format on dimensional emotion analysis. *Proceedings of the 15th Conference of the European Chapter of the Association for Computational Linguistics*, 578-585. https://doi.org/10.18653/v1/E17-2092
+Buechel, S., & Hahn, U. (2017). EmoBank: Studying the impact of annotation perspective and representation format on dimensional emotion analysis. In *Proceedings of the 15th Conference of the European Chapter of the Association for Computational Linguistics: Volume 2, Short Papers* (pp. 578–585). Association for Computational Linguistics. https://aclanthology.org/E17-2092/
 
-Burkitt, E., Barrett, M., & Davis, A. (2003). Children's colour choices for completing drawings of affectively characterised topics. *Journal of Child Psychology and Psychiatry*, *44*(3), 445-455. https://doi.org/10.1111/1469-7610.00134
+Çiftçi, S., Karci, H., Karaca, N., Söylemez, B., & Koçakoğlu, H. (2025). Emotion analysis of children’s drawings. *IEEE Access*, 13, 159730–159748. https://doi.org/10.1109/ACCESS.2025.3606359
 
-Çiftçi, S., Akyüz, S., Eser, H. Y., & Sürer, E. (2021). KIDO: Emotion recognition in children's drawings using neural networks. *Children's Drawings and Emotion Recognition Dataset*. https://github.com/serdarciftci/KIDO
+Devlin, J., Chang, M. W., Lee, K., & Toutanova, K. (2019). BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding. *Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics*, 4171–4186. https://doi.org/10.18653/v1/N19-1423
 
-Driessnack, M. (2005). Children's drawings as facilitators of communication: A meta-analysis. *Journal of Pediatric Nursing*, *20*(6), 415-423. https://doi.org/10.1016/j.pedn.2005.03.011
+Dosovitskiy, A., Beyer, L., Kolesnikov, A., Weissenborn, D., Zhai, X., Unterthiner, T., Dehghani, M., Minderer, M., Heigold, G., Gelly, S., Uszkoreit, J., & Houlsby, N. (2021). An image is worth 16×16 words: Transformers for image recognition at scale. In *International Conference on Learning Representations (ICLR)*. https://research.google/pubs/an-image-is-worth-16x16-words-transformers-for-image-recognition-at-scale/
 
-Gandhi, A., Adhvaryu, K., Poria, S., Cambria, E., & Hussain, A. (2022). Multimodal sentiment analysis: A systematic review of history, datasets, multimodal fusion methods, applications, challenges and future directions. *Information Fusion*, *91*, 424-444. https://doi.org/10.1016/j.inffus.2022.09.025
+Driessnack, M. (2005). Children's drawings as facilitators of communication: A meta-analysis. *Journal of Pediatric Nursing*, 20(6), 415–423. https://doi.org/10.1016/j.pedn.2005.03.011
 
-Jolley, R. P., Fenn, K., & Jones, L. (2004). The development of children's expressive drawing. *British Journal of Developmental Psychology*, *22*(4), 545-567. https://doi.org/10.1348/0261510042378236
+Fabris, M. A., Lange-Küttner, C., Shiakou, M., & Longobardi, C. (2023). Editorial: Children's drawings: evidence-based research and practice. *Frontiers in Psychology*, 14, 1250556. https://doi.org/10.3389/fpsyg.2023.1250556
 
-Kiela, D., Bhooshan, S., Firooz, H., Perez, E., & Testuggine, D. (2019). Supervised multimodal bitransformers for classifying images and text. *arXiv preprint arXiv:1909.02950*. https://arxiv.org/abs/1909.02950
+Gandhi, A., Adhvaryu, K., Poria, S., Cambria, E., & Hussain, A. (2023). Multimodal sentiment analysis: A systematic review of history, datasets, multimodal fusion methods, applications, challenges and future directions. *Information Fusion*, 91, 424–444. https://doi.org/10.1016/j.inffus.2022.09.025
 
-Koppitz, E. M. (1968). *Psychological evaluation of children's human figure drawings*. Grune & Stratton.
+He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep Residual Learning for Image Recognition. *Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)*, 770–778. https://doi.org/10.1109/CVPR.2016.90
 
-LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. *Nature*, *521*(7553), 436-444. https://doi.org/10.1038/nature14539
+Jolley, R. P. (2010). *Children and pictures: Drawing and understanding*. Wiley-Blackwell.
 
-Liang, P. P., Zadeh, A., & Morency, L. P. (2022). Foundations and recent trends in multimodal machine learning: Principles, challenges, and open questions. *arXiv preprint arXiv:2209.03430*. https://arxiv.org/abs/2209.03430
+Khlaif, A. I., Naceur, M. S., & Kherallahr, M. (2025). AI-driven classification of children’s drawings for pediatric psychological evaluation: An ensemble deep learning approach. *Journal of Robotics and Control*, 6(1), 124–139. https://doi.org/10.18196/jrc.v6i1.23302
+
+Lee, L.-H., Li, J.-H., & Yu, L.-C. (2022). Chinese EmoBank: Building valence-arousal resources for dimensional sentiment analysis. *ACM Transactions on Asian and Low-Resource Language Information Processing*, 21(4), Article 65, 1–18. https://doi.org/10.1145/3489141
 
 Malchiodi, C. A. (1998). *Understanding children's drawings*. Guilford Press.
 
-Mohammad, S. M. (2016). Sentiment analysis: Detecting valence, emotions, and other affectual states from text. *Emotion Measurement*, 201-237. https://doi.org/10.1016/B978-0-08-100508-8.00009-6
+Mohammad, S. M. (2016). Sentiment analysis: Detecting valence, emotions, and other affectual states from text. In *Emotion Measurement* (pp. 201–237). Elsevier. https://doi.org/10.1016/B978-0-08-100508-8.00009-6
 
-Poria, S., Cambria, E., Bajpai, R., & Hussain, A. (2017). A review of affective computing: From unimodal analysis to multimodal fusion. *Information Fusion*, *37*, 98-125. https://doi.org/10.1016/j.inffus.2017.02.003
+Poria, S., Cambria, E., Bajpai, R., & Hussain, A. (2017). A review of affective computing: From unimodal analysis to multimodal fusion. *Information Fusion*, 37, 98–125. https://doi.org/10.1016/j.inffus.2017.02.003
 
-Russell, J. A. (1980). A circumplex model of affect. *Journal of Personality and Social Psychology*, *39*(6), 1161-1178. https://doi.org/10.1037/h0077714
+Russell, J. A. (1980). A circumplex model of affect. *Journal of Personality and Social Psychology*, 39(6), 1161–1178. https://doi.org/10.1037/h0077714
 
-Sauter, L., Rossetto, L., & Schuldt, H. (2020). Multimodal emotion recognition in images. *Proceedings of the ACM International Conference on Multimedia*, 1348-1356. https://doi.org/10.1145/3394171.3413911
+Scherer, K. R. (2005). What are emotions? And how can they be measured? *Social Science Information*, 44(4), 695–729. https://doi.org/10.1177/0539018405058216
 
-Scherer, K. R. (2005). What are emotions? And how can they be measured? *Social Science Information*, *44*(4), 695-729. https://doi.org/10.1177/0539018405058216
-
-Shen, X., Liu, W., Luo, Y., & Chen, Y. (2021). ITIN: Image-text interaction network for multimodal representation. *Proceedings of the 29th ACM International Conference on Multimedia*, 4321-4329. https://doi.org/10.1145/3474085.3475419
-
-Zadeh, A., Chen, M., Poria, S., Cambria, E., & Morency, L. P. (2017). Tensor fusion network for multimodal sentiment analysis. *Proceedings of the 2017 Conference on Empirical Methods in Natural Language Processing*, 1103-1114. https://doi.org/10.18653/v1/D17-1115
+Zhu, T., Li, L., Yang, J., Zhao, S., Liu, H., & Qian, J. (2022). Multimodal Sentiment Analysis With Image-Text Interaction Network. *IEEE Transactions on Multimedia*, 25, 3375–3387. https://doi.org/10.1109/TMM.2022.3160060
 
 ---
 

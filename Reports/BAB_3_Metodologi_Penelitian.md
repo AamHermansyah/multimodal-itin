@@ -35,9 +35,10 @@ flowchart TB
         C4 --> C5[Training Classifier]
     end
     
-    subgraph Tahap4 ["Tahap 4: Evaluasi"]
+    subgraph Tahap4 ["Tahap 4: Evaluasi dan Deployment"]
         D1[Pengujian Model] --> D2[Analisis Hasil]
         D2 --> D3[Penarikan Kesimpulan]
+        D2 -.-> D4[Deployment Web API]
     end
     
     Tahap1 --> Tahap2
@@ -305,11 +306,7 @@ Mekanisme fusi dirancang melalui dua tahap alignment agar relasi region-word dap
 
 Sesudah alignment, modul gating mengatur besar kontribusi informasi lintas modal yang diteruskan. Mekanisme ini berfungsi menekan noise dari pasangan region-word yang tidak informatif sekaligus mempertahankan sinyal yang mendukung keputusan kelas. Alur lengkap proses alignment, gating, dan ringkasan fitur disajikan pada Gambar 3.7.
 
-Formula *scaled dot-product attention* yang digunakan (Vaswani et al., 2017):
-
-$$\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right) V \tag{9}$$
-
-Formula (9) digunakan untuk menghitung bobot atensi saat menyelaraskan representasi lintas modal pada modul fusi.
+Formula (6) *scaled dot-product attention* (Vaswani et al., 2017) juga digunakan untuk menghitung bobot atensi saat menyelaraskan representasi lintas modal pada modul fusi.
 
 ### 3.4.4 Dual-Branch Classifier
 
@@ -324,14 +321,34 @@ Klasifikasi akhir menggunakan arsitektur dual-branch yang menggabungkan informas
 
 Tabel komposisi dimensi menunjukkan bahwa kedua cabang menerima konteks yang berbeda namun saling melengkapi. Image branch menekankan konteks visual global, sedangkan text branch menekankan konteks semantik kalimat. Perbedaan struktur dimensi ini dirancang untuk mempertahankan kekuatan masing-masing modalitas sebelum proses penggabungan logits.
 
-Dari sudut pandang implementasi, pemisahan dimensi ini memudahkan pengaturan kapasitas tiap cabang agar tidak terjadi dominasi salah satu modalitas secara berlebihan. Dengan demikian, keputusan akhir hasil weighted fusion tetap mencerminkan kontribusi visual, tekstual, dan VA secara proporsional.
+Output akhir klasifikasi dihitung dengan mekanisme fusi berbobot (*weighted fusion*) seperti yang didefinisikan pada Formula (9) di BAB 2.
+Dengan bobot default: $w_{img} = 0.7$ dan $w_{txt} = 0.3$, prediksi akhir berasal dari kombinasi terkontrol antara keluaran cabang visual dan cabang tekstual.
 
-Output akhir dihitung dengan weighted fusion:
+### 3.4.5 Arsitektur Antarmuka Web
 
-$$\text{logits} = w_{img} \cdot \text{logits}_A + w_{txt} \cdot \text{logits}_B \tag{10}$$
+Sebagai pelengkap dari pipeline prediksi untuk interaksi pengguna, **arsitektur Web API** dibangun sebagai jembatan antara model terkomputasi dan pengguna akhir. Backend mengandalkan fungsionalitas asinkron FastAPI untuk mengorkestrasi logika inferensi *multimodal image-text*, sedangkan sisi *frontend* dikonfigurasi menggunakan sintesis *template* Jinja2 untuk menghasilkan *HyperText Markup Language* (HTML) terkompilasi.
 
-Dengan bobot default: $w_{img} = 0.7$ dan $w_{txt} = 0.3$.
-Formula (10) menunjukkan bahwa prediksi akhir berasal dari kombinasi terkontrol antara keluaran cabang visual dan cabang tekstual.
+```mermaid
+flowchart LR
+    subgraph Client ["Client (Browser)"]
+        UI["Antarmuka Web<br/>(HTML/JS)"]
+    end
+    
+    subgraph Server ["FastAPI Server"]
+        ROUTER["API Router"]
+        PREDICT["Endpoint /predict<br/>(ITIN Inference)"]
+        RENDER["Jinja2 Templates"]
+    end
+    
+    UI -- "HTTP POST<br/>(Image + Text)" --> ROUTER
+    ROUTER --> PREDICT
+    PREDICT -- "JSON Response<br/>(Emosi, VA, Probabilitas)" --> RENDER
+    RENDER -- "Rendered View" --> UI
+```
+
+**[Gambar 3.8 Arsitektur Sistem Antarmuka Web]**
+
+Proses interaksi diawali dari sisi antarmuka klien (peramban) dengan mengunggah gambar coretan beserta narasi tekstual pendukung dalam protokol unggah *HTTP POST*. Layanan FastAPI melalui representasi *endpoint* `/predict` mendestrukturisasi paket objek multimodal tersebut, lantas mendelegasikannya ke antrean pipeline model ITIN, yang mencakup eksekusi *Feature Extraction* (kombinasi fitur visual dan luaran regresi teks afeksi VA), integrasi melalui *Cross-Modal Fusion*, hingga tahap diskriminasi label via *Classifier*. Hasil kalkulasi akhir (prediksi emosi diskret, proporsi probabilitas inferensi komprehensif, serta nilai afektif kuantitatif Valence-Arousal) yang terbungkus pada struktur JSON diproyeksikan dan di-*render* secara simultan dalam susunan dinamis templat antarmuka Jinja2. Hal tersebut bertujuan memposisikan presentasi akhir independen terhadap antarmuka luaran kustom modern (Shen dkk., 2021).
 
 ---
 
@@ -387,11 +404,11 @@ flowchart LR
     E --> F["Save Best Model"]
 ```
 
-**[Gambar 3.8 Alur Pelatihan VA Regressor]**
+**[Gambar 3.9 Alur Pelatihan VA Regressor]**
 
-Rangkaian pada Gambar 3.8 menegaskan bahwa proses pelatihan VA Regressor mencakup siklus validasi berkala, bukan sekadar proses fitting. Pemisahan data ke himpunan latih dan validasi dilakukan agar kemampuan generalisasi model dapat dipantau secara objektif selama optimasi. Pendekatan ini penting untuk mengurangi risiko overfitting pada model regresi afektif.
+Rangkaian pada Gambar 3.9 menegaskan bahwa proses pelatihan VA Regressor mencakup siklus validasi berkala, bukan sekadar proses fitting. Pemisahan data ke himpunan latih dan validasi dilakukan agar kemampuan generalisasi model dapat dipantau secara objektif selama optimasi. Pendekatan ini penting untuk mengurangi risiko overfitting pada model regresi afektif.
 
-Penilaian performa menggunakan CCC dan MSE memberikan dua perspektif sekaligus, yaitu ketepatan numerik dan kesesuaian pola prediksi terhadap target. Checkpoint terbaik dari tahap ini kemudian digunakan pada proses ekstraksi fitur VA untuk dataset utama. Alur kerja tersebut dirangkum secara sistematis pada Gambar 3.8.
+Penilaian performa menggunakan CCC dan MSE memberikan dua perspektif sekaligus, yaitu ketepatan numerik dan kesesuaian pola prediksi terhadap target. Checkpoint terbaik dari tahap ini kemudian digunakan pada proses ekstraksi fitur VA untuk dataset utama. Alur kerja tersebut dirangkum secara sistematis pada Gambar 3.9.
 
 Rumusan hiperparameter (*hyperparameters definition*) dalam perulangan latih model estimasi regresi komponen semantik prediktif terinci pada Tabel 3.8:
 
@@ -430,11 +447,11 @@ flowchart LR
     E --> F["Generate Evaluation Outputs"]
 ```
 
-**[Gambar 3.9 Alur Pelatihan ITIN Classifier]**
+**[Gambar 3.10 Alur Pelatihan ITIN Classifier]**
 
 Tahap 3 berfokus pada pelatihan model ITIN secara multimodal, dimulai dari inisialisasi arsitektur hingga optimasi parameter berbasis objektif klasifikasi. Pada fase ini, fitur visual, fitur teks, dan fitur VA diproses secara terpadu agar model mempelajari relasi komplementer antar modalitas. Proses tersebut merupakan inti eksperimen utama dalam penelitian ini.
 
-Selain pemantauan akurasi validasi, eksperimen juga menghasilkan checkpoint terbaik dan artefak evaluasi yang digunakan untuk analisis pada bab hasil. Artefak tersebut memungkinkan penelusuran performa model dari sisi metrik maupun perilaku prediksi. Rangkaian kerja ini divisualisasikan pada Gambar 3.9.
+Selain pemantauan akurasi validasi, eksperimen juga menghasilkan checkpoint terbaik dan artefak evaluasi yang digunakan untuk analisis pada bab hasil. Artefak tersebut memungkinkan penelusuran performa model dari sisi metrik maupun perilaku prediksi. Rangkaian kerja ini divisualisasikan pada Gambar 3.10.
 
 Ketetapan nilai hiper-arsitektural algoritme hibrida ITIN berstandar eksekusi adaptasi terdistribusi diformulasikan bersesuaian dengan Tabel 3.9:
 
@@ -457,55 +474,27 @@ Tabel hyperparameter ITIN menunjukkan bahwa rancangan pelatihan diarahkan pada k
 
 Selain itu, kombinasi dropout dan weight decay diterapkan untuk mengurangi risiko overfitting pada jumlah data yang terbatas. Dengan pengaturan tersebut, model diharapkan mempertahankan performa yang konsisten ketika diuji pada data yang tidak terlihat selama pelatihan.
 
+#### Tahap 4: Deployment dan Integrasi Web
+
+```mermaid
+flowchart LR
+    A["Load Checkpoints<br/>(ITIN & VA)"] --> B["Inisialisasi Server<br/>(FastAPI)"]
+    B --> C["Menunggu Request<br/>(CORS Enabled)"]
+    C --> D["Eksekusi Prediksi Multimodal"]
+    D --> E["Render Output HTML"]
+```
+
+**[Gambar 3.11 Alur Deployment FastAPI]**
+
+Tahap komputasional operasional sistem difokuskan pada pengemasan fungsionalitas logika ke dalam rekayasa *web API* (*Application Programming Interface*) reponsif. Dua model bobot terpelajar pre-trained (*ITIN Best Checkpoint* dan *VA Regressor*) dimuat (di-*load*) dan diamankan sementara di memori grafis atau CPU utama sesaat sesudah penginisialisasian *server* ASGI *Uvicorn* (pada *event lifespan startup*). Pendekatan *caching* pra-operasional ini menghilangkan latensi instansiasi model repetitif untuk setiap kedatangan serbuan inferensi (*HTTP POST request*), sehingga fungsionalitas interaktivitas antarmuka dari peramban menjamin kepastian kinerja responsivitas secara konstan.
+
 ---
 
 ## 3.6 Evaluasi
 
 ### 3.6.1 Metrik Evaluasi
 
-Evaluasi model dilakukan menggunakan beberapa metrik standar dalam bidang *machine learning* (Sokolova & Lapalme, 2009):
-
-#### A. Metrik Klasifikasi
-
-**Tabel 3.10 Metrik Evaluasi Klasifikasi**
-
-| Metrik | Formula | Deskripsi |
-|--------|---------|-----------|
-| Accuracy | $\frac{TP + TN}{TP + TN + FP + FN}$ | Perbandingan mutlak seluruh presisi rasio (*Ground Truth*) proporsional positif dan negatif |
-| Precision | $\frac{TP}{TP + FP}$ | Ketepatan prediksi positif |
-| Recall | $\frac{TP}{TP + FN}$ | Sensitivitas deteksi |
-| F1-Score | $2 \cdot \frac{P \cdot R}{P + R}$ | Rata-rata harmonik precision dan recall |
-
-Metrik klasifikasi pada tabel dipilih untuk memberikan evaluasi yang tidak hanya bertumpu pada akurasi total. Precision, recall, dan F1-score diperlukan untuk membaca keseimbangan performa model pada masing-masing kelas emosi, terutama ketika distribusi data tidak sepenuhnya seragam.
-
-Interpretasi gabungan metrik-metrik tersebut membantu analisis kesalahan model secara lebih terarah, misalnya membedakan apakah model cenderung menghasilkan false positive atau false negative. Hasil analisis ini nantinya digunakan sebagai dasar evaluasi kualitas prediksi pada bab hasil dan pembahasan.
-
-#### B. Metrik Regresi VA
-
-**Tabel 3.11 Metrik Regresi VA**
-
-| Metrik | Deskripsi |
-|--------|-----------|
-| MSE | *Mean Squared Error* (kalkulus eksponensial nilai divergensi bias numerik model prediksi empiris) |
-| CCC | Concordance Correlation Coefficient (Lin, 1989) |
-
-Untuk komponen regresi VA, tabel menunjukkan dua metrik yang saling melengkapi: MSE untuk mengukur besarnya galat numerik, serta CCC untuk menilai tingkat keselarasan pola prediksi terhadap anotasi target. Kombinasi keduanya memberi gambaran evaluasi yang lebih komprehensif.
-
-Dengan pendekatan ini, evaluasi tidak hanya menilai kedekatan nilai rata-rata prediksi terhadap target, tetapi juga konsistensi pergerakan prediksi terhadap variasi emosi aktual. Informasi tersebut penting karena fitur VA akan digunakan sebagai masukan tambahan pada model klasifikasi multimodal.
-
-Formula CCC:
-
-$$\text{CCC} = \frac{2 \rho \sigma_y \sigma_{\hat{y}}}{\sigma_y^2 + \sigma_{\hat{y}}^2 + (\mu_y - \mu_{\hat{y}})^2} \tag{11}$$
-
-Formula (11) dipakai untuk menilai keselarasan antara prediksi VA dan target anotasi.
-
-#### C. Metrik Kalibrasi
-
-**Expected Calibration Error (ECE)** digunakan untuk mengukur kualitas kalibrasi model (Guo et al., 2017):
-
-$$\text{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{n} \cdot |\text{acc}(B_m) - \text{conf}(B_m)| \tag{12}$$
-
-Formula (12) membantu mengukur seberapa dekat tingkat keyakinan model terhadap akurasi aktual pada tiap bin probabilitas.
+Evaluasi performa model secara kuantitatif memanfaatkan rangkaian metrik pengujian yang telah dibahas mendalam pada landasan teori di BAB 2. Pengukuran kinerja fungsional komponen regresi afektif akan bersandar pada *Mean Squared Error* (MSE) dan koefisien keselarasan distribusional *Concordance Correlation Coefficient* (CCC), sedangkan unjuk kerja utama dari algoritme klasifikasi dikuantifikasi melalui Akurasi, Presisi, *Recall*, serta F1-Score. Terakhir, tingkat keandalan dan keyakinan dari probabilitas prediksi sentimen diverifikasi akurasi ekuilibriumnya menggunakan parameter *Expected Calibration Error* (ECE).
 
 ### 3.6.2 Visualisasi Evaluasi
 
@@ -523,7 +512,7 @@ Sistem menghasilkan beberapa visualisasi untuk analisis:
 
 Pengujian dilakukan dengan beberapa skenario untuk memvalidasi kontribusi penelitian:
 
-**Tabel 3.12 Skenario Pengujian**
+**Tabel 3.10 Skenario Pengujian**
 
 | Skenario | Deskripsi | Tujuan |
 |----------|-----------|--------|
@@ -575,11 +564,11 @@ flowchart TB
     end
 ```
 
-**[Gambar 3.10 Diagram Alur Data]**
+**[Gambar 3.12 Diagram Alur Data]**
 
 Alur data sistem dibagi menjadi tiga fase, yaitu persiapan, pelatihan, dan inferensi, sehingga setiap transformasi dapat ditelusuri secara eksplisit. Pada fase persiapan, data mentah gambar dan teks diubah menjadi artefak terstruktur seperti fitur region (`.npz`) dan fitur VA (`.csv`). Skema ini meningkatkan efisiensi komputasi karena proses ekstraksi fitur yang mahal tidak perlu diulang pada setiap epoch.
 
-Pada fase pelatihan, seluruh artefak dimuat melalui DataLoader untuk optimasi model multimodal. Fase inferensi mengikuti alur serupa tanpa pembaruan bobot, dengan keluaran berupa label emosi dan tingkat keyakinan prediksi. Keterhubungan antar fase tersebut diperlihatkan pada Gambar 3.10.
+Pada fase pelatihan, seluruh artefak dimuat melalui DataLoader untuk optimasi model multimodal. Fase inferensi mengikuti alur serupa tanpa pembaruan bobot, dengan keluaran berupa label emosi dan tingkat keyakinan prediksi yang juga diintegrasikan secara sinkron untuk divisualisasikan bersama *Web API/UI*. Keterhubungan antar fase tersebut diperlihatkan pada Gambar 3.12.
 
 ---
 
@@ -609,11 +598,11 @@ flowchart TB
     Solution --> Contribution
 ```
 
-**[Gambar 3.11 Kerangka Kerja Penelitian]**
+**[Gambar 3.13 Kerangka Kerja Penelitian]**
 
 Kerangka kerja penelitian menyusun keterhubungan logis antara masalah penelitian, pendekatan solusi, dan target kontribusi. Masalah utama yang diangkat adalah keterbatasan pendekatan label-only dalam menangkap nuansa emosi pada coretan anak. Oleh karena itu, solusi diarahkan pada integrasi ITIN multimodal dengan fitur VA untuk memperkaya kualitas representasi emosi.
 
-Kontribusi yang ditargetkan mencakup peningkatan akurasi klasifikasi serta penguatan representasi afektif untuk analisis emosi anak. Struktur ini menjaga konsistensi argumentasi antara latar belakang, metodologi, dan luaran penelitian. Relasi problem-solution-contribution tersebut ditampilkan pada Gambar 3.11.
+Kontribusi yang ditargetkan mencakup peningkatan akurasi klasifikasi serta penguatan representasi afektif untuk analisis emosi anak. Struktur ini menjaga konsistensi argumentasi antara latar belakang, metodologi, dan luaran penelitian. Relasi problem-solution-contribution tersebut ditampilkan pada Gambar 3.13.
 
 ---
 
@@ -625,8 +614,9 @@ Bab ini telah menguraikan metodologi penelitian yang digunakan dalam pengembanga
 2. **Pengembangan model VA Regressor** - Berbasis RoBERTa (Liu et al., 2019) untuk ekstraksi fitur afektif
 3. **Pengembangan arsitektur ITIN modifikasi** - Dengan integrasi VA ke dalam dual-branch classifier (Shen et al., 2021)
 4. **Evaluasi komprehensif** - Menggunakan metrik klasifikasi, regresi, dan kalibrasi
+5. **Deployment Web API** - Merancang *endpoint* aksesibilitas inferensi *real-time* berbasis FastAPI dan representasi visual HTML melalui *template engine* Jinja2.
 
-Kebaruan utama penelitian ini terletak pada **integrasi fitur Valence-Arousal** ke dalam arsitektur multimodal, yang melengkapi pendekatan label-only dengan dimensi afektif kontinu (Russell, 1980).
+Kebaruan utama penelitian ini terletak pada **integrasi fitur Valence-Arousal** ke dalam arsitektur multimodal, yang melengkapi pendekatan label-only dengan dimensi afektif kontinu (Russell, 1980), serta penyajian teknologinya yang diformulasikan ke dalam wujud web API reaktif bertaraf siap-pakai.
 
 ---
 

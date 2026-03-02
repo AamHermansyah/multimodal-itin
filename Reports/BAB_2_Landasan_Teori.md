@@ -477,9 +477,11 @@ flowchart TB
 
 **[Gambar 2.7 Arsitektur ITIN]**
 
-Arsitektur pada Gambar 2.7 menegaskan bahwa ITIN dirancang untuk memodelkan interaksi dua modalitas secara eksplisit, bukan sekadar menumpuk fitur pada akhir jaringan. Jalur encoder, modul interaksi, dan klasifier membentuk alur komputasi yang saling terkait dari ekstraksi hingga pengambilan keputusan.
+Pada penelitian ini, kerangka ITIN dijadikan fondasi dan kemudian disinkronkan dengan kebutuhan domain coretan anak pada BAB III melalui penambahan fitur VA serta mekanisme klasifikasi dua cabang. Keputusan klasifikasi akhir dieksekusi dengan *weighted fusion*:
 
-Pada penelitian ini, kerangka ITIN dijadikan fondasi dan kemudian disinkronkan dengan kebutuhan domain coretan anak pada BAB III melalui penambahan fitur VA serta mekanisme klasifikasi dua cabang. Dengan demikian, teori ITIN di BAB II terhubung langsung ke implementasi model penelitian.
+$$\text{logits} = w_{img} \cdot \text{logits}_A + w_{txt} \cdot \text{logits}_B \tag{9}$$
+
+Di mana $w_{img}$ dan $w_{txt}$ adalah parameter bobot bagi *logits* di masing-masing cabang. Dengan demikian, teori ITIN di BAB II terhubung langsung ke implementasi model penelitian.
 
 ### 2.2.8 Valence-Arousal Regression
 
@@ -504,8 +506,50 @@ Formula (8) menekankan keselarasan pola prediksi terhadap anotasi target.
 CCC mengukur agreement antara prediksi dan ground truth, dengan mempertimbangkan korelasi dan bias.
 
 Kedua loss tersebut memiliki fokus evaluasi yang berbeda namun saling melengkapi. MSE menekan selisih nilai prediksi terhadap target secara langsung, sedangkan CCC memastikan pola prediksi tetap selaras dengan distribusi anotasi.
-
 Sinkron dengan BAB III, pendekatan pelatihan VA Regressor pada penelitian ini menggunakan kombinasi CCC dan MSE agar model tidak hanya akurat secara numerik, tetapi juga konsisten dalam menangkap kecenderungan emosi pada data teks.
+
+#### C. Metrik Kalibrasi Expected Calibration Error (ECE)
+
+Untuk mengukur probabilitas keandalan dan kualitas kalibrasi (keyakinan) model dari nilai luaran probabilitas *logits* di klasifikasi akhirnya, digunakan formulasi **Expected Calibration Error (ECE)** (Guo et al., 2017):
+
+$$\text{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{n} \cdot |\text{acc}(B_m) - \text{conf}(B_m)| \tag{10}$$
+
+Di mana ECE mempartisi probabilitas inferensi prediksi empiris ($n$) ke sejumlah blok keranjang observasi ekuabel ($M$). Evaluasi ditujukan untuk mengobservasi tingkat deviasi rata-rata per margin akurasi blok *bins* $acc(B_m)$ terhadap intensitas probabilitas kepastian skor *confidence* model tersebut $conf(B_m)$.
+
+### 2.2.9 Metrik Evaluasi
+
+Evaluasi kinerja pemodelan secara empiris dapat diukur menggunakan beberapa metrik standar dalam bidang *machine learning* (Sokolova & Lapalme, 2009). Pada riset multimodal, evaluasi disesuaikan dengan jenis objektif fungsional dari masing-masing lapisan keluaran (klasifikasi, regresi, dan keandalan probabilitas).
+
+#### A. Metrik Klasifikasi
+
+**Tabel 2.10 Metrik Evaluasi Klasifikasi**
+
+| Metrik | Formula | Deskripsi |
+|--------|---------|-----------|
+| Accuracy | $\frac{TP + TN}{TP + TN + FP + FN}$ | Perbandingan mutlak seluruh presisi rasio referensi (*ground truth*) proporsional positif dan negatif |
+| Precision | $\frac{TP}{TP + FP}$ | Ketepatan prediksi positif |
+| Recall | $\frac{TP}{TP + FN}$ | Sensitivitas deteksi |
+| F1-Score | $2 \cdot \frac{P \cdot R}{P + R}$ | Rata-rata harmonik *precision* dan *recall* |
+
+Metrik klasifikasi di atas dipilih untuk memberi gambaran yang berimbang. *Precision*, *recall*, dan F1-score diperlukan untuk membaca keseimbangan akurasi prediksi model pada tiap-tiap kelas emosi tanpa bergantung mutlak ke skala akurasi agregat (Sokolova & Lapalme, 2009). Secara keseluruhan, presisi gabungan mendeteksi kecenderungan apakah model memihak *false positive* maupun *false negative* dibandingkan tebakan aslinya.
+
+#### B. Metrik Regresi
+
+Untuk komponen pemodelan nilai afektif kontinu seperti regresor *Valence* dan *Arousal*, parameter unjuk kerja mengandalkan perbandingan prediksi menggunakan pendekatan fungsi jarak. Indikator metrik mencakup jarak galat numerik absah *Mean Squared Error* (MSE) dan koefisien keselarasan *Concordance Correlation Coefficient* (CCC) (Lin, 1989), sebagaimana diuraikan secara numerik melalui Formula (7) dan (8) pada pembahasan sebelumnya. Kombinasi eksponensial di antara keduanya menegaskan optimasi fungsi agar mampu mendeteksi arah korelasi pergerakan variasi distribusinya.
+
+#### C. Metrik Kalibrasi
+
+Faktor keandalan skor kepercayaan regresi di luar dimensi afektif murni turut mendemonstrasikan signifikansinya dalam rekayasa evaluasi unjuk kerja dengan dukungan dari skor *Expected Calibration Error* (ECE) (Guo et al., 2017). Sesuai penjabaran pada Formula (10), utilitasnya bertumpu pada penilaian jarak numerik deviasi rata-rata tingkat kepercayaan absolut. 
+
+### 2.2.10 Deployment Model dan Antarmuka Web
+
+Untuk menjembatani model *machine learning* yang telah dilatih dengan pengguna akhir secara interaktif, diperlukan sebuah antarmuka yang efisien. Pada pengembangan aplikasi *deep learning* modern, pendekatan deployment yang umum direalisasikan adalah menggunakan aplikasi berbasis web dengan arsitektur *client-server*.
+
+#### A. FastAPI
+**FastAPI** adalah kerangka kerja web (*web framework*) yang mutakhir dan berkinerja tinggi untuk membangun *Application Programming Interface* (API) dengan Python, berdasarkan standardisasi *type hints*. FastAPI dikembangkan di atas ASGI (*Asynchronous Server Gateway Interface*) melalui *server* Uvicorn. Konfigurasi asinkron ini menyediakan kecepatan interaksi *request-response* tingkat tinggi tanpa memblokir fungsi (*non-blocking*), menjadikannya kerangka pilihan yang ideal untuk *model serving* dalam pipeline kecerdasan buatan, terutama untuk pemrosesan inferensi fitur kompleks seperti multimodal.
+
+#### B. Templating Engine (Jinja2)
+Fungsionalitas visualisasi antarmuka dalam FastAPI direalisasikan untuk pengguna (*frontend*) melalui integrasi *Server-Side Rendering* (SSR) menggunakan **Jinja2**. Jinja2 adalah *templating engine* Python yang memungkinkan injeksi langsung nilai variabel respons dari *backend server* (misalnya skor prediksi model maupun nilai *Valence-Arousal*) ke struktur statis dari dokumen HTML antarmuka (*client UI*). Pemanfaatan *engine* dinamis ini memastikan arsitektur website terpisah antara beban logika prediksi sentimen dan lapisan visual, meminimalisir redundansi dalam integrasi sistem web.
 
 ---
 
@@ -536,6 +580,7 @@ flowchart TB
     subgraph Output ["Output"]
         O1["Klasifikasi Emosi"]
         O2["Skor Keyakinan"]
+        O3["Antarmuka Web API"]
     end
     
     Input --> Theory
@@ -545,9 +590,9 @@ flowchart TB
 
 **[Gambar 2.8 Kerangka Pemikiran Penelitian]**
 
-Kerangka pada Gambar 2.8 merangkum alur logis dari permasalahan hingga luaran penelitian dengan menempatkan landasan teori sebagai penghubung antara input data dan metode yang diusulkan. Susunan ini menunjukkan bahwa keputusan metodologis tidak berdiri sendiri, tetapi diturunkan dari tinjauan pustaka dan teori yang relevan.
+Kerangka pada Gambar 2.8 merangkum alur logis dari permasalahan hingga luaran penelitian dengan menempatkan landasan teori sebagai penghubung antara input data dan metode yang diusulkan. Susunan ini menunjukkan bahwa keputusan metodologis tidak berdiri sendiri, tetapi diturunkan dari tinjauan pustaka dan teori yang relevan. Luaran pada penelitian ini tidak hanya berhenti pada abstraksi matriks performa komputasi, melainkan diwujudkan dalam prototipe antarmuka web interaktif di mana pengguna dapat memproyeksikan interpretasi emosional.
 
-Relasi antarkomponen dalam kerangka ini disusun agar konsisten dengan BAB III, khususnya pada integrasi ITIN, mekanisme fusi lintas modal, serta pemanfaatan fitur VA sebagai penguat keputusan klasifikasi. Oleh karena itu, kerangka pemikiran berfungsi sebagai jembatan konseptual menuju implementasi eksperimen.
+Relasi antarkomponen dalam kerangka ini disusun agar konsisten dengan BAB III, khususnya pada integrasi ITIN, mekanisme fusi lintas modal, serta pemanfaatan antarmuka pengguna berbasis API. Oleh karena itu, kerangka pemikiran berfungsi sebagai jembatan konseptual menuju implementasi eksperimen.
 
 ---
 

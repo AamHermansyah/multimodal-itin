@@ -297,7 +297,37 @@ $$y = F(x) + x \tag{1}$$
 
 Formula (1) menunjukkan bahwa keluaran blok residual merupakan penjumlahan antara transformasi terpelajar dan masukan awal.
 
-Dimana $F(x)$ adalah transformasi yang dipelajari dan $x$ adalah input asli. Arsitektur ResNet yang digunakan dalam penelitian ini:
+Dimana $F(x)$ adalah transformasi yang dipelajari dan $x$ adalah input asli. Mekanisme *skip connection* ini memungkinkan gradien mengalir langsung tanpa degradasi saat jaringan semakin dalam, sehingga mengatasi masalah *vanishing gradient* yang kerap terjadi pada arsitektur CNN konvensional dengan kedalaman tinggi.
+
+```mermaid
+flowchart TB
+    INPUT["Input Image\n(224 × 224 × 3)"] --> CONV1["Conv 7×7, 64\nStride 2"]
+    CONV1 --> BN1["BatchNorm + ReLU"]
+    BN1 --> POOL["MaxPool 3×3\nStride 2"]
+
+    POOL --> RB1["Residual Block ×N\n(64 filters)"]
+    RB1 --> RB2["Residual Block ×N\n(128 filters)"]
+    RB2 --> RB3["Residual Block ×N\n(256 filters)"]
+    RB3 --> RB4["Residual Block ×N\n(512 / 2048 filters)"]
+
+    RB4 --> GAP["Global Average\nPooling"]
+    GAP --> FC["Fully Connected\n(num_classes)"]
+    FC --> OUT[/"Output"/]
+
+    subgraph ResBlock ["Residual Block Detail"]
+        direction LR
+        X_IN["x"] --> CONV_A["Conv → BN → ReLU\nConv → BN"]
+        CONV_A --> ADD["⊕ Add"]
+        X_IN -. "Skip Connection" .-> ADD
+        ADD --> RELU_OUT["ReLU → y"]
+    end
+```
+
+**[Gambar 2.4 Arsitektur Umum ResNet dengan Mekanisme Skip Connection]**
+
+Gambar 2.4 memvisualisasikan struktur makro arsitektur ResNet beserta detail blok residualnya. Pada level makro, citra masukan berukuran 224 × 224 piksel diproses melalui lapisan konvolusi awal berukuran 7 × 7 dengan *stride* 2, diikuti operasi *batch normalization*, aktivasi ReLU, dan *max pooling*. Selanjutnya, data dilewatkan secara berurutan melalui empat kelompok blok residual dengan jumlah filter yang bertambah progresif (64, 128, 256, hingga 512 atau 2048 bergantung pada varian kedalaman). Pada setiap blok residual, transformasi konvolusi $F(x)$ dijumlahkan langsung dengan masukan asli $x$ melalui *skip connection* (garis putus-putus), sehingga keluaran menjadi $y = F(x) + x$ sesuai Formula (1). Mekanisme penjumlahan ini mempertahankan aliran informasi dan gradien secara langsung walaupun jaringan memiliki kedalaman puluhan hingga ratusan lapisan. Fitur akhir diagregasi menggunakan *Global Average Pooling* sebelum dipetakan ke dimensi keluaran melalui lapisan *Fully Connected*.
+
+Arsitektur ResNet yang digunakan dalam penelitian ini:
 
 **Tabel 2.8 Varian ResNet yang Digunakan**
 
@@ -326,9 +356,9 @@ flowchart LR
     B --> G["Hidden States<br/>[B, T, 768]"]
 ```
 
-**[Gambar 2.4 Arsitektur BERT]**
+**[Gambar 2.5 Arsitektur BERT]**
 
-Representasi BERT menekankan pembentukan konteks token secara dua arah sebelum menghasilkan hidden states, yang divisualisasikan pada Gambar 2.4. Mekanisme ini penting untuk tugas emosi karena makna emosional suatu kata sering bergantung pada kata sebelum dan sesudahnya.
+Representasi BERT menekankan pembentukan konteks token secara dua arah sebelum menghasilkan hidden states, yang divisualisasikan pada Gambar 2.5. Mekanisme ini penting untuk tugas emosi karena makna emosional suatu kata sering bergantung pada kata sebelum dan sesudahnya.
 
 Keluaran hidden states dari BERT kemudian menjadi fondasi bagi tahap pemodelan urutan lanjutan, misalnya melalui BiGRU pada arsitektur penelitian. Dengan demikian, peran BERT tidak berdiri sendiri, tetapi menjadi bagian dari rantai ekstraksi fitur teks yang dijabarkan pada BAB III.
 
@@ -394,9 +424,9 @@ flowchart LR
     A --> F["Aligned Features"]
 ```
 
-**[Gambar 2.5 Cross-Modal Attention]**
+**[Gambar 2.6 Cross-Modal Attention]**
 
-Skema pada Gambar 2.5 menggambarkan proses penyelarasan antar representasi visual dan tekstual sehingga model dapat mempelajari pasangan informasi yang saling relevan. Mekanisme ini menjadi kunci untuk mengurangi kesenjangan semantik antara objek visual dan narasi teks.
+Skema pada Gambar 2.6 menggambarkan proses penyelarasan antar representasi visual dan tekstual sehingga model dapat mempelajari pasangan informasi yang saling relevan. Mekanisme ini menjadi kunci untuk mengurangi kesenjangan semantik antara objek visual dan narasi teks.
 
 Dalam implementasi penelitian, konsep ini diturunkan ke bentuk alignment lintas modal yang lebih rinci sebagaimana dijabarkan pada BAB III. Dengan kata lain, cross-modal attention tidak hanya berfungsi sebagai teori umum, tetapi menjadi komponen inti yang menentukan kualitas fusi multimodal.
 
@@ -427,9 +457,9 @@ flowchart TB
     Fusion --> O["Unified Representation"]
 ```
 
-**[Gambar 2.6 Paradigma Multimodal Learning]**
+**[Gambar 2.7 Paradigma Multimodal Learning]**
 
-Proses multimodal tidak berhenti pada penggabungan data, melainkan menuntut strategi fusi yang sesuai dengan karakter setiap modalitas seperti terlihat pada Gambar 2.6. Keputusan pemilihan strategi fusi akan memengaruhi seberapa efektif informasi komplementer dapat dimanfaatkan model.
+Proses multimodal tidak berhenti pada penggabungan data, melainkan menuntut strategi fusi yang sesuai dengan karakter setiap modalitas seperti terlihat pada Gambar 2.7. Keputusan pemilihan strategi fusi akan memengaruhi seberapa efektif informasi komplementer dapat dimanfaatkan model.
 
 Konteks ini penting untuk penelitian karena data utama memadukan citra coretan dan teks refleksi yang memiliki sifat representasi berbeda. Oleh sebab itu, rancangan pada BAB III menempatkan tahap fusi sebagai komponen sentral, bukan tahap tambahan.
 
@@ -475,7 +505,7 @@ flowchart TB
     FC --> OUT
 ```
 
-**[Gambar 2.7 Arsitektur ITIN]**
+**[Gambar 2.8 Arsitektur ITIN]**
 
 Pada penelitian ini, kerangka ITIN dijadikan fondasi dan kemudian disinkronkan dengan kebutuhan domain coretan anak pada BAB III melalui penambahan fitur VA serta mekanisme klasifikasi dua cabang. Keputusan klasifikasi akhir dieksekusi dengan *weighted fusion*:
 
@@ -487,9 +517,47 @@ Di mana $w_{img}$ dan $w_{txt}$ adalah parameter bobot bagi *logits* di masing-m
 
 #### A. Pendekatan Regresi untuk Emosi Dimensional
 
-Berbeda dengan klasifikasi diskret, **regresi VA** memprediksi nilai kontinu untuk dimensi Valence dan Arousal. Pendekatan ini memungkinkan representasi emosi yang lebih granular.
+Berbeda dengan klasifikasi diskret, **regresi VA** memprediksi nilai kontinu untuk dimensi Valence dan Arousal. Pendekatan ini memungkinkan representasi emosi yang lebih granular dan mampu menangkap nuansa gradasi emosi yang tidak terakomodasi oleh sistem pelabelan kategorikal.
 
-#### B. Loss Function untuk VA Regression
+#### B. Arsitektur Model VA Regressor
+
+Model regresi VA yang digunakan pada penelitian ini mengadopsi arsitektur *pre-trained* **RoBERTa-base** (Liu et al., 2019) sebagai *encoder* bahasa, yang dilengkapi dengan *regression head* berupa lapisan linier tunggal untuk memproyeksikan representasi semantik kontekstual ke ruang dua dimensi kontinu (*Valence* dan *Arousal*).
+
+```mermaid
+flowchart TB
+    subgraph Input ["Input"]
+        TXT[/"Teks Deskripsi"/]
+    end
+
+    subgraph Tokenization ["Tokenization"]
+        TXT --> TOK["AutoTokenizer\n(roberta-base)"]
+        TOK --> IDS["input_ids\n[B, T]"]
+        TOK --> MASK["attention_mask\n[B, T]"]
+    end
+
+    subgraph Encoder ["Transformer Encoder"]
+        IDS --> ROBERTA["RoBERTa-base\n(pretrained, 12 layers)"]
+        MASK --> ROBERTA
+        ROBERTA --> HIDDEN["Hidden States\n[B, T, 768]"]
+        HIDDEN --> CLS["[CLS] Token\n[B, 768]"]
+    end
+
+    subgraph Head ["Regression Head"]
+        CLS --> FC["Linear Layer\n768 → 2"]
+        FC --> OUT["Output\n[B, 2]"]
+    end
+
+    subgraph Output ["Output"]
+        OUT --> VAL["Valence\n(1–5)"]
+        OUT --> ARO["Arousal\n(1–5)"]
+    end
+```
+
+**[Gambar 2.9 Arsitektur VA Regressor Berbasis RoBERTa]**
+
+Gambar 2.9 mengilustrasikan arsitektur VA Regressor yang terdiri dari empat tahap pemrosesan. Pada tahap pertama, masukan teks deskriptif di-*tokenize* menggunakan *AutoTokenizer* dari RoBERTa-base, menghasilkan representasi `input_ids` dan `attention_mask` berdimensi $[B, T]$ di mana $B$ adalah *batch size* dan $T$ adalah panjang sekuens. Tahap kedua memanfaatkan *encoder* Transformer RoBERTa-base yang terdiri dari 12 lapisan *self-attention* untuk menghasilkan *hidden states* kontekstual berdimensi $[B, T, 768]$. Dari himpunan tersebut, representasi token `[CLS]` ($[B, 768]$) diekstraksi sebagai ringkasan makna kalimat secara keseluruhan. Pada tahap ketiga, vektor `[CLS]` dipetakan melalui satu lapisan linier (*Linear Layer*) berdimensi $768 \rightarrow 2$ untuk menghasilkan prediksi dua nilai kontinu. Tahap terakhir menginterpretasikan keluaran tersebut sebagai skor *Valence* dan *Arousal* dalam rentang skala 1 sampai 5 sesuai konvensi anotasi dataset EmoBank (Buechel & Hahn, 2017). Pendekatan arsitektur ini dikategorikan sebagai *fine-tuning* karena bobot RoBERTa-base yang telah di-*pretrain* dioptimasi lebih lanjut secara *end-to-end* bersama *regression head* selama pelatihan pada data EmoBank.
+
+#### C. Loss Function untuk VA Regression
 
 Dua loss function yang umum digunakan:
 
@@ -588,9 +656,9 @@ flowchart TB
     Method --> Output
 ```
 
-**[Gambar 2.8 Kerangka Pemikiran Penelitian]**
+**[Gambar 2.10 Kerangka Pemikiran Penelitian]**
 
-Kerangka pada Gambar 2.8 merangkum alur logis dari permasalahan hingga luaran penelitian dengan menempatkan landasan teori sebagai penghubung antara input data dan metode yang diusulkan. Susunan ini menunjukkan bahwa keputusan metodologis tidak berdiri sendiri, tetapi diturunkan dari tinjauan pustaka dan teori yang relevan. Luaran pada penelitian ini tidak hanya berhenti pada abstraksi matriks performa komputasi, melainkan diwujudkan dalam prototipe antarmuka web interaktif di mana pengguna dapat memproyeksikan interpretasi emosional.
+Kerangka pada Gambar 2.10 merangkum alur logis dari permasalahan hingga luaran penelitian dengan menempatkan landasan teori sebagai penghubung antara input data dan metode yang diusulkan. Susunan ini menunjukkan bahwa keputusan metodologis tidak berdiri sendiri, tetapi diturunkan dari tinjauan pustaka dan teori yang relevan. Luaran pada penelitian ini tidak hanya berhenti pada abstraksi matriks performa komputasi, melainkan diwujudkan dalam prototipe antarmuka web interaktif di mana pengguna dapat memproyeksikan interpretasi emosional.
 
 Relasi antarkomponen dalam kerangka ini disusun agar konsisten dengan BAB III, khususnya pada integrasi ITIN, mekanisme fusi lintas modal, serta pemanfaatan antarmuka pengguna berbasis API. Oleh karena itu, kerangka pemikiran berfungsi sebagai jembatan konseptual menuju implementasi eksperimen.
 

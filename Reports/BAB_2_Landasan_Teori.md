@@ -213,8 +213,6 @@ quadrantChart
 
 **[Gambar 2.2 Circumplex Model of Affect]**
 
-**[Gambar 2.2 Circumplex Model of Affect]**
-
 Representasi keadaan afektif di dalam ruang dimensional secara tidak langsung mendepresiasi hambatan diskretisasi kluster biner, yang tergambar secara nyata pada *scatter map* koordinat kartesius Gambar 2.2. Rekonfigurasi *mapping* sentimen ini memungkinkan pelacakan ragam transisional (*nuance*) emosional yang sebelumnya mengalami eliminasi heuristik dalam klasifikasi linier.
 
 Dalam lingkup spesifik penelitian ini, *circumplex* dimanfaatkan sepenuhnya sebagai proposisi fundamental guna memformulasikan injeksi variabel kontinuitas afektif prediktif, sedemikian sehingga sistem utama pada BAB III yang difokuskan pada pengelompokan kelas luaran diskret mampu memanfaatkan penonjolan distribusi sentimen tak terarah (*ungoverned sentiment intensity*).
@@ -340,6 +338,20 @@ Perbandingan metrik struktural pada Tabel 2.8 memperlihatkan kaidah justifikasi 
 
 Pembagian fungsi tersebut konsisten dengan rancangan pada BAB III yang memisahkan jalur region feature dan global feature. Sinkronisasi ini penting agar pemilihan arsitektur tidak bersifat ad hoc, tetapi mengikuti kebutuhan representasi multimodal secara terukur.
 
+#### C. Deteksi Region Berbasis Tinta (Ink-Based Region Detection)
+
+Teknik klasifikasi gambar yang komprehensif sering kali tidak cukup hanya dengan menganalisis gambar secara keseluruhan (*global feature*), melainkan perlu dipecah menjadi elemen-elemen lokal atau wilayah (*regions*) yang memuat informasi spesifik. Pada kasus gambar coretan anak, elemen-elemen ini dapat berupa goresan pena individu, batas objek, atau figur tertentu yang digambar.
+
+Pendekatan *ink-based region detection* adalah teknik prapemrosesan penemuan wilayah penarik (*region of interest* / ROI) yang berfokus pada pemisahan goresan tinta dari piksel latar belakang (*background*). Karena coretan anak (seperti pada dataset KIDO) sering memiliki komposisi kosong (*white space*) yang dominan dan goresan yang tidak beraturan, mendeteksi di mana tepatnya tinta menempel adalah kunci agar model visi (seperti ResNet) tidak memproses area kosong yang tidak relevan.
+
+Tahapan utama dalam pendekatan ini secara teoretis meliputi:
+1. **Grayscale dan Binarisasi:** Transformasi gambar ke skala abu-abu dan kemudian menjadi citra biner (hitam-putih mutlak) menggunakan metode *thresholding* (e.g., *Otsu's method* atau *Adaptive Thresholding*) untuk menonjolkan piksel tinta dengan jelas.
+2. **Operasi Morfologi (Dilasi dan Erosi):** Penggunaan struktur elemen metematis untuk menyambungkan garis-garis tinta yang terputus (*dilation*) atau menghilangkan derau kecil (*erosion*). Hal ini penting untuk membentuk klaster goresan utama menjadi satu entitas.
+3. **Ekstraksi Kontur (Contour Finder):** Algoritma topologis yang melacak batas piksel tinta dan latar belakang untuk menemukan kurva tertutup berkelanjutan.
+4. **Pembentukan Bounding Box:** Membuat kotak pembatas terkecil (koordinat x, y, lebar, dan tinggi) yang membungkus setiap kontur signifikan. Setiap bagian gambar dalam *bounding box* ini di-*crop* dan dijadikan masukan spasial yang bersifat *fine-grained* untuk fitur jaringan CNN (Anderson et al., 2018).
+
+Pendekatan ini menjamin model hanya berfokus pada representasi visual yang memuat tarikan *ink* aktual, sehingga fitur region yang disalurkan ke dalam mekanisme *cross-modal attention* bernilai jauh lebih padat makna dan objektif secara representasi emosional.
+
 ### 2.2.4 Natural Language Processing (NLP)
 
 #### A. BERT (Bidirectional Encoder Representations from Transformers)
@@ -428,6 +440,12 @@ flowchart LR
 
 Skema pada Gambar 2.6 menggambarkan proses penyelarasan antar representasi visual dan tekstual sehingga model dapat mempelajari pasangan informasi yang saling relevan. Mekanisme ini menjadi kunci untuk mengurangi kesenjangan semantik antara objek visual dan narasi teks.
 
+Dalam praktiknya, penyelarasan ini umumnya diimplementasikan melalui mekanisme **QKV Attention** (*Query*, *Key*, *Value*). QKV Attention adalah varian *scaled dot-product attention* yang mengukur kecocokan antara dua sumber informasi. Misalkan $Q$ adalah representasi dari satu modalitas (contoh: teks), sedangkan $K$ dan $V$ adalah representasi dari modalitas lain (contoh: region gambar). Formula matematisnya diadopsi dari Vaswani et al. (2017):
+
+$$\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right) V \tag{6b}$$
+
+Penghitungan skor $\frac{QK^T}{\sqrt{d_k}}$ berfungsi mengevaluasi korelasi referensial antara *Query* dan *Key*. Jika terdapat kesamaan semantik antara fitur gambar dan representasi kata, skor *dot-product* akan bernilai tinggi. Bobot ini kemudian diubah menjadi probabilitas melalui fungsi `softmax`, dan digunakan untuk mengambil informasi yang relevan dari matriks $V$. Konsep ini memungkinkan penyelarasan yang sangat selektif, sehingga model dapat mengabaikan region gambar yang tidak memiliki kaitan dengan teks deskripsi.
+
 Dalam implementasi penelitian, konsep ini diturunkan ke bentuk alignment lintas modal yang lebih rinci sebagaimana dijabarkan pada BAB III. Dengan kata lain, cross-modal attention tidak hanya berfungsi sebagai teori umum, tetapi menjadi komponen inti yang menentukan kualitas fusi multimodal.
 
 ### 2.2.6 Multimodal Learning
@@ -506,6 +524,16 @@ flowchart TB
 ```
 
 **[Gambar 2.8 Arsitektur ITIN]**
+
+Kunci dari kemampuan ITIN dalam memfilter informasi yang tidak selaras (*noise*) terletak pada penerapan **Adaptive Gating** pada tahap *Gated Fusion*. Berbeda dengan metode iterasi sederhana (seperti penggabungan *concatenation* murni), *adaptive gating* menggunakan fungsi aktuasi non-linier *Sigmoid* ($\sigma$) untuk mempelajari dan menekan (memberi bobot mendekati 0) pada piksel visual atau token teks yang tidak relevan.
+
+Secara matematis, proporsi informasi yang diloloskan oleh gerbang adaptif dirumuskan sebagai:
+
+$$g = \sigma(W_g [F_{img}, F_{txt}] + b_g) \tag{9a}$$
+
+$$\text{Fused} = g \odot F_{img} + (1 - g) \odot F_{txt} \tag{9b}$$
+
+Di mana $g$ mewakili skor probabilitas penerimaan dari rentang $[0,1]$ yang dihitung berdasarkan gabungan fitur visual $F_{img}$ dan tekstual $F_{txt}$. Mekanisme inilah yang memastikan bahwa ketika teks menceritakan sisi bahagia ("happily") namun gambar mencolokkan objek air mata ("crying"), model menggunakan fungsi *gate* untuk mengatur skala representabilitas emosional antar modalitas secara cerdas tanpa dominasi sepihak yang keliru (Zhu dkk., 2022).
 
 Pada penelitian ini, kerangka ITIN dijadikan fondasi dan kemudian disinkronkan dengan kebutuhan domain coretan anak pada BAB III melalui penambahan fitur VA serta mekanisme klasifikasi dua cabang. Keputusan klasifikasi akhir dieksekusi dengan *weighted fusion*:
 
@@ -661,6 +689,24 @@ flowchart TB
 Kerangka pada Gambar 2.10 merangkum alur logis dari permasalahan hingga luaran penelitian dengan menempatkan landasan teori sebagai penghubung antara input data dan metode yang diusulkan. Susunan ini menunjukkan bahwa keputusan metodologis tidak berdiri sendiri, tetapi diturunkan dari tinjauan pustaka dan teori yang relevan. Luaran pada penelitian ini tidak hanya berhenti pada abstraksi matriks performa komputasi, melainkan diwujudkan dalam prototipe antarmuka web interaktif di mana pengguna dapat memproyeksikan interpretasi emosional.
 
 Relasi antarkomponen dalam kerangka ini disusun agar konsisten dengan BAB III, khususnya pada integrasi ITIN, mekanisme fusi lintas modal, serta pemanfaatan antarmuka pengguna berbasis API. Oleh karena itu, kerangka pemikiran berfungsi sebagai jembatan konseptual menuju implementasi eksperimen.
+
+---
+
+## Daftar Formula
+
+1. *Skip Connection* (*Residual Network*) .............................................................. (1)
+2. *Update Gate* (GRU) ............................................................................................ (2)
+3. *Reset Gate* (GRU) ............................................................................................... (3)
+4. *Candidate Hidden State* (GRU) ......................................................................... (4)
+5. *New Hidden State* (GRU) .................................................................................... (5)
+6. *Self-Attention* ...................................................................................................... (6)
+7. *Cross-Modal QKV Attention* ........................................................................... (6b)
+8. *Mean Squared Error* (MSE) ................................................................................ (7)
+9. *Concordance Correlation Coefficient* (CCC) ..................................................... (8)
+10. *Weighted Fusion* (ITIN) ...................................................................................... (9)
+11. *Adaptive Gating Probability* ............................................................................ (9a)
+12. *Adaptive Gated Fusion* ................................................................................... (9b)
+13. *Expected Calibration Error* (ECE) ..................................................................... (10)
 
 ---
 

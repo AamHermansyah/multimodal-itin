@@ -15,8 +15,8 @@ Dokumen ini menjelaskan **perbedaan arsitektur** antara model ITIN dari artikel 
 | 5 | **Context Fusion** | Concat + MLP → F1, F2 (dua representasi) | **Dual-branch classifier** langsung dari concat |
 | 6 | **Final Fusion** | Weighted feature: `λ·F1 + (1-λ)·F2` → Softmax | Weighted **logits**: `0.7·logits_A + 0.3·logits_B` |
 | 7 | **Valence-Arousal (VA)** | ❌ Tidak ada | ✅ VA features dari RoBERTa regressor |
-| 8 | **Sequence Reduction** | Tidak disebutkan secara spesifik | **SummaryAttn** (learned attention pooling) |
-| 9 | **Residual Connection** | Tidak disebutkan | ✅ Residual pada fusion MLP |
+| 8 | **Sequence Reduction** | Tidak ada mekanisme khusus; **sentence representation diperoleh dari Bi-GRU dan average pooling word features** | **SummaryAttn** (learned attention pooling) |
+| 9 | **Residual Connection** | **Tidak digunakan dalam arsitektur ITIN** | ✅ Residual pada fusion MLP |
 
 ---
 

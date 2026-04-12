@@ -7,13 +7,13 @@
 
 Penelitian ini menggunakan **metode eksperimental** dengan pendekatan *deep learning* untuk mengembangkan sistem klasifikasi emosi berbasis gambar coretan anak (*children's doodles*) secara multimodal. Metode eksperimental dipilih karena penelitian ini bertujuan untuk menguji hipotesis bahwa integrasi fitur Valence-Arousal (VA) dapat meningkatkan akurasi klasifikasi emosi dibandingkan dengan pendekatan konvensional yang hanya mengandalkan label diskret (Russell, 1980).
 
-Penelitian ini mengadopsi arsitektur **ITIN (Image-Text Interaction Network)** (Shen et al., 2021) yang dimodifikasi dengan penambahan komponen Valence-Arousal sebagai kontribusi utama. Pendekatan multimodal ini menggabungkan tiga sumber informasi: (1) fitur visual dari gambar coretan, (2) fitur tekstual dari deskripsi gambar, dan (3) fitur afektif dari nilai Valence-Arousal (Buechel & Hahn, 2017).
+Penelitian ini mengadopsi arsitektur **ITIN (Image-Text Interaction Network)** (Zhu et al., 2022) yang dimodifikasi dengan penambahan komponen Valence-Arousal sebagai kontribusi utama. Pendekatan multimodal ini menggabungkan tiga sumber informasi: (1) fitur visual dari gambar coretan, (2) fitur tekstual dari deskripsi gambar, dan (3) fitur afektif dari nilai Valence-Arousal (Buechel & Hahn, 2017).
 
 ---
 
 ## 3.2 Alur Penelitian
 
-Secara keseluruhan, penelitian ini dilaksanakan melalui beberapa tahapan yang sistematis sebagaimana ditunjukkan pada diagram berikut:
+Secara keseluruhan, penelitian ini dilaksanakan melalui empat tahapan utama yang sistematis dan hierarkis. Keluaran dari setiap tahap menjadi masukan langsung bagi tahap berikutnya, sehingga seluruh alur membentuk satu pipeline penelitian yang terpadu. Tahapan tersebut diilustrasikan pada Gambar 3.1.
 
 ```mermaid
 flowchart TB
@@ -48,17 +48,31 @@ flowchart TB
 
 **[Gambar 3.1 Diagram Alur Penelitian]**
 
-Prosedur penelitian disusun bertahap agar setiap keputusan metodologis memiliki landasan yang terukur sebelum memasuki eksperimen inti. Tahap persiapan difokuskan pada pemantapan aspek konseptual, penyiapan data, dan perumusan kebutuhan sistem. Setelah itu, pengembangan VA Regressor ditempatkan sebagai prasyarat untuk menghasilkan fitur afektif yang akan dipakai pada model multimodal utama.
-
-Keterkaitan antar tahap bersifat hierarkis, karena keluaran dari satu tahap menjadi masukan langsung bagi tahap berikutnya. Dengan rancangan seperti ini, evaluasi akhir merepresentasikan performa sistem secara utuh, bukan performa komponen secara terpisah. Alur dependensi tersebut dapat dicermati pada Gambar 3.1.
+Tahap pertama berupa persiapan difokuskan pada pemantapan aspek konseptual, penyiapan data, dan perumusan kebutuhan sistem. Tahap kedua menempatkan pengembangan VA Regressor sebagai prasyarat sebelum memasuki sistem utama, karena fitur VA yang dihasilkan akan digunakan sebagai masukan pada tahap ketiga. Tahap ketiga merupakan inti penelitian, yaitu pengembangan sistem ITIN multimodal yang mengintegrasikan seluruh modalitas. Tahap keempat meliputi evaluasi komprehensif dan deployment sistem dalam bentuk antarmuka web yang dapat digunakan secara interaktif.
 
 ---
 
-## 3.3 Dataset
+## 3.3 Tahap 1: Persiapan
 
-### 3.3.1 Dataset Utama: KIDO (Children's Drawings Dataset)
+### 3.3.1 Studi Literatur
 
-Dataset utama yang diutilisasi dalam penelitian ini adalah **KIDO** (*Children's Drawings Dataset*) yang dikembangkan oleh Çiftçi et al. (2021) dan dapat diakses publik melalui repositori GitHub (https://github.com/serdarciftci/KIDO). KIDO adalah korpus citra coretan multimodal teranotasi label afeksi biner (*happy/sad*), yang kuantifikasi karakteristik deskriptifnya dituangkan di Tabel 3.1:
+Tahapan pertama yang dilakukan adalah studi literatur. Tahapan ini bertujuan untuk menggali landasan teoritis, mengidentifikasi kesenjangan penelitian, serta menetapkan arah pengembangan sistem yang akan dibangun. Studi literatur pada penelitian ini diarahkan pada tiga klaster utama, yaitu: (1) analisis emosi anak melalui coretan gambar dan ekspresi non-verbal, (2) pendekatan multimodal untuk klasifikasi emosi berbasis gambar dan teks, serta (3) representasi emosi dimensional melalui kerangka Valence-Arousal.
+
+Pada klaster pertama, studi literatur menelusuri penelitian yang membahas gambar coretan anak sebagai media ekspresi afektif non-verbal, termasuk karakteristik visual yang berkorelasi dengan kondisi emosional subjek seperti penggunaan warna, ukuran, dan elemen grafis (Brechet et al., 2007; Burkitt et al., 2007). Telaah juga mencakup dataset KIDO yang dikembangkan oleh Çiftçi et al. (2025) sebagai referensi utama domain data penelitian ini, karena dataset tersebut merupakan satu-satunya korpus publik yang secara spesifik menyediakan pasangan gambar coretan anak dan teks refleksi dengan anotasi emosi biner.
+
+Pada klaster kedua, studi literatur mengkaji arsitektur multimodal yang menggabungkan modalitas gambar dan teks, dengan fokus utama pada Image-Text Interaction Network (ITIN) yang dikembangkan oleh Zhu et al. (2022). Model ITIN dipilih sebagai arsitektur referensi karena mekanisme cross-modal alignment dan adaptive gating yang dimilikinya terbukti efektif dalam menangkap keterkaitan antara region visual dan kata-kata dalam teks pada tugas analisis sentimen multimodal. Selain itu, model-model terkait seperti co-memory network (Xu et al., 2018) dan MVAN (Yang et al., 2020) turut dikaji untuk memahami perkembangan strategi fusi modalitas dalam literatur terkini.
+
+Pada klaster ketiga, studi literatur menelusuri konsep Valence-Arousal (VA) sebagai representasi emosi dimensional yang diperkenalkan oleh Russell (1980) melalui *Circumplex Model of Affect*. Kajian ini mencakup metode estimasi nilai VA dari modalitas teks menggunakan model berbasis transformer, termasuk dataset EmoBank (Buechel & Hahn, 2017) sebagai korpus anotasi VA standar dan pendekatan regresi menggunakan RoBERTa untuk memperoleh nilai VA secara otomatis (Mendes & Martins, 2023).
+
+Indikator keberhasilan tahapan ini adalah terpahaminya lanskap penelitian terkini pada ketiga klaster tersebut secara komprehensif. Luaran dari tahapan ini disampaikan pada Bab 1 dalam bentuk latar belakang dan rumusan masalah, serta pada Bab 2 dalam bentuk landasan teori dan tinjauan pustaka yang memetakan posisi penelitian ini terhadap studi-studi sebelumnya.
+
+### 3.3.2 Pengumpulan Dataset
+
+Tahapan pengumpulan dataset dilakukan untuk menyiapkan seluruh data yang dibutuhkan oleh sistem, baik untuk pelatihan komponen VA Regressor maupun untuk pelatihan model ITIN utama. Terdapat dua dataset yang digunakan dalam penelitian ini, yaitu dataset utama KIDO dan dataset sekunder EmoBank.
+
+**A. Dataset Utama: KIDO (Children's Drawings Dataset)**
+
+Dataset utama yang digunakan dalam penelitian ini adalah **KIDO** (*Children's Drawings Dataset*) yang dikembangkan oleh Çiftçi et al. (2021) dan dapat diakses publik melalui repositori GitHub (https://github.com/serdarciftci/KIDO). KIDO adalah korpus citra coretan multimodal teranotasi label afeksi biner (*happy/sad*), yang kuantifikasi karakteristik deskriptifnya dituangkan di Tabel 3.1:
 
 **Tabel 3.1 Karakteristik Dataset KIDO**
 
@@ -72,15 +86,7 @@ Dataset utama yang diutilisasi dalam penelitian ini adalah **KIDO** (*Children's
 | **Data Pendukung** | Teks refleksi anak terkait alasan gambar merepresentasikan emosi tertentu |
 | **Pembagian Data** | 85% data latih dan 15% data uji |
 
-Berdasarkan metrik karakteristik pada Tabel 3.1, dataset KIDO menyuplai rentang instans yang memadai dan divalidasi representatif bagi tuntutan volume komputasi klasifikasi emosional. Konstruksi demografis parameter subjek (kuantitas anak peserta dan proporsi varian usia 6–14 tahun) menfasilitasi pemodelan pola-pola ekstraksi kognitif laten yang terdistribusi seragam untuk reduksi disparitas generalisasi antardemografi.
-
-Keberadaan leksikon naratif sebagai pendukung meta-data menjadikan dataset ini fondasi mutlak perancangan hierarki hibrida (*multimodal hybrid*) dalam studi. Dengan kata lain, pengadopsian KIDO bukan sebatas landasan kategorisasi prediksi diskret melainkan manifestasi pemrosesan *latent contextual semantic* selaras dengan prasyarat arsitektur fusi ITIN.
-
-**[Gambar 3.2 Contoh Sampel Dataset KIDO]**
-
-Dataset utama pada penelitian ini berbentuk pasangan modalitas, yaitu citra coretan dan teks refleksi yang menjelaskan konteks emosional di balik gambar. Karakter visual coretan cenderung non-objektif dan abstrak, sehingga makna semantik tidak selalu dapat diidentifikasi hanya dari pola piksel. Kondisi tersebut menuntut strategi ekstraksi fitur visual yang spesifik terhadap domain coretan anak.
-
-Informasi tekstual berperan sebagai konteks pelengkap yang sering tidak termanifestasi secara eksplisit pada citra. Melalui kombinasi dua modalitas ini, representasi emosi menjadi lebih kaya dan lebih robust terhadap ambiguitas data visual. Konfigurasi sampel tersebut terlihat pada Gambar 3.2.
+Dataset utama pada penelitian ini berbentuk pasangan modalitas, yaitu citra coretan dan teks refleksi yang menjelaskan konteks emosional di balik gambar. Karakter visual coretan cenderung non-objektif dan abstrak, sehingga makna semantik tidak selalu dapat diidentifikasi hanya dari pola piksel. Kondisi tersebut menuntut strategi ekstraksi fitur visual yang spesifik terhadap domain coretan anak. Informasi tekstual berperan sebagai konteks pelengkap yang sering tidak termanifestasi secara eksplisit pada citra, sehingga kombinasi dua modalitas ini menghasilkan representasi emosi yang lebih kaya dan lebih robust terhadap ambiguitas data visual.
 
 Struktur direktori dataset diorganisasikan sebagai berikut:
 
@@ -98,9 +104,9 @@ Dataset/
     └── Emotion_Test.csv
 ```
 
-### 3.3.2 Dataset Sekunder: EmoBank
+**B. Dataset Sekunder: EmoBank**
 
-Sebagai penunjang rekayasa regresi *Valence-Arousal* spasial, penelitian mengintegrasikan leksikon dataset korpus multidata, yaitu **EmoBank** usulan Buechel dan Hahn (2017). Selaku domain *benchmark* referensial bahasa Inggris, EmoBank mewarisi validasi anotasi kontinu pada spektrum interval yang niscaya demi konstruksi bobot pelatihan *VA Regressor*. Detail deskriptivitas kuantitatif korpus tersajikan di Tabel 3.2:
+Sebagai penunjang pelatihan komponen VA Regressor, penelitian menggunakan dataset **EmoBank** yang dikembangkan oleh Buechel dan Hahn (2017). EmoBank merupakan korpus bahasa Inggris berisi anotasi kontinu Valence-Arousal yang digunakan sebagai *benchmark* standar untuk tugas regresi emosi dimensional. Karakteristik EmoBank disajikan pada Tabel 3.2:
 
 **Tabel 3.2 Karakteristik Dataset EmoBank**
 
@@ -109,32 +115,217 @@ Sebagai penunjang rekayasa regresi *Valence-Arousal* spasial, penelitian mengint
 | Jumlah sampel | ~10.000 kalimat |
 | Skala Valence | 1 – 5 (negatif → positif) |
 | Skala Arousal | 1 – 5 (tenang → aktif) |
+| Skala Dominance | 1 – 5 (submisif → dominan) |
 | Bahasa | Inggris |
 
-Ditinjau secara operasional merujuk Tabel 3.2, pemanfaatan EmoBank terjustifikasi komprehensif bagi inisialisasi skenario kalibrasi pelatihan afektif melalui kapabilitas *floating continuous scaling* pada penugasan *regression head*. Konfigurasi arsitektur parametrik berskala ini sinkron mutlak pada prinsip inklusi nilai pemetaan eksternal selaku agregat prediksi.
+Pada Tabel 3.2, EmoBank menyediakan sekitar 10.000 kalimat berbahasa Inggris yang telah dianotasi secara kontinu pada tiga dimensi emosi, yaitu Valence (1–5) yang merepresentasikan polaritas emosi dari negatif ke positif, Arousal (1–5) yang merepresentasikan tingkat aktivasi emosional dari tenang ke aktif, dan Dominance (1–5) yang merepresentasikan tingkat kendali emosional dari submisif ke dominan. Namun, dalam penelitian ini hanya dimensi Valence dan Arousal yang digunakan sebagai fitur input, sedangkan dimensi Dominance tidak dimanfaatkan karena Circumplex Model of Affect (Russell, 1980) yang menjadi landasan teori penelitian ini hanya mendefinisikan dua sumbu utama (Valence dan Arousal). Dataset ini dipilih karena menjadi *benchmark* standar yang telah digunakan pada penelitian-penelitian SOTA regresi VA (Buechel & Hahn, 2017; Acheampong et al., 2021).
 
-Agregasi sampel (>10.000 instans) mereduksi dependensi probabilitas *overfitting* selagi memfasilitasi abstraksi dinamis tata leksem linguistik emosi. Argumentasi ini mensertifikasi bahwa EmoBank menduduki kapasitas empiris primer untuk pembobotan pemanasan terstruktur sebelum penyesuaian domain (domain-adaptation) pada leksikon coretan anak.
+Setelah model VA Regressor dilatih pada EmoBank, model tersebut digunakan untuk memprediksi nilai VA pada seluruh teks refleksi anak dalam dataset KIDO. Distribusi statistik hasil prediksi VA tersebut disajikan pada Tabel 3.3.
 
-Sebaran statistika sentral dan deviasi standar untuk skalar prediktif VA dirangkum pada Tabel 3.3 (Buechel & Hahn, 2017):
+**Tabel 3.3 Statistik Distribusi VA Hasil Prediksi pada Dataset KIDO**
 
-**Tabel 3.3 Statistik Distribusi VA pada EmoBank**
+| Dimensi | Min | Max | Mean | Std | Q33 | Q66 |
+|---------|-----|-----|------|-----|-----|-----|
+| Valence | 1.31 | 4.36 | 2.98 | 0.92 | 2.20 | 3.74 |
+| Arousal | 2.51 | 4.16 | 3.32 | 0.29 | 3.15 | 3.48 |
 
-| Dimensi | Min | Max | Mean | Std |
-|---------|-----|-----|------|-----|
-| Valence | 1.24 | 4.42 | 3.02 | 0.58 |
-| Arousal | 2.48 | 4.10 | 3.14 | 0.27 |
+Pada Tabel 3.3, kolom Min dan Max menunjukkan rentang nilai VA hasil prediksi pada teks refleksi anak KIDO, sedangkan kolom Mean dan Std menggambarkan kecenderungan pusat dan sebaran distribusinya. Untuk dimensi Valence, nilai minimum sebesar 1.31 adalah teks dengan muatan emosi paling negatif, sementara nilai maksimum 4.36 merepresentasikan teks yang paling positif. Nilai rata-rata Valence sebesar 2.98 dengan standar deviasi 0.92 menandakan bahwa distribusi prediksi cenderung seimbang di sekitar titik netral dengan skala 1–5 sehingga model tidak cenderung memprediksi ke arah positif atau negatif secara berlebihan. Untuk dimensi Arousal, rentang nilainya lebih sempit yaitu sebesar 2.51 sampai 4.16 dengan rata-rata 3.32 dan standar deviasi 0.29, itu menunjukkan bahwa sebagian besar teks refleksi anak memiliki tingkat aktivasi emosional yang sedang dan hampir seragam namun tetap stabil. Kolom Q33 dan Q66 merepresentasikan nilai persentil ke-33 dan ke-66 yang membagi distribusi menjadi tiga segmen berukuran sama (*Low*, *Mid*, dan *High*). Pada dimensi Valence, Q33 sebesar 2.20 dan Q66 sebesar 3.74 menunjukkan bahwa sepertiga teks memiliki valence rendah (di bawah 2.20), sepertiga moderat (2.20–3.74), dan sepertiga tinggi (di atas 3.74). Pada dimensi Arousal, Q33 sebesar 3.15 dan Q66 sebesar 3.48 yang berdekatan mengonfirmasi konsentrasi distribusi yang padat pada rentang moderat, sehingga diferensiasi level *Low*, *Mid*, dan *High* pada dimensi Arousal bersifat lebih halus. Nilai-nilai persentil ini dapat digunakan sebagai alternatif *fallback* pada mekanisme pemetaan Valence-Arousal ke label emosi deskriptif sebagaimana dibahas pada Tabel 3.7, apabila metode utama berbasis Z-Score tidak mencukupi. Karakteristik distribusi yang stabil pada kedua dimensi ini memastikan hasil prediksi VA Regressor representatif untuk diaplikasikan pada teks refleksi anak dalam dataset KIDO.
 
-Kalkulasi parameter empiris pada Tabel 3.3 mendemonstrasikan stabilitas ekuilibrium sentral (*mean stabilization*); posisi konvergensi kurva normal tidak terjepit pada deviasi asimtotik singular ekstrim, mereduksi kerugian regresi spasial. Mekanisme ini sentral untuk mewajibkan optimizer model regresi terkalibrasi guna merepresantasikan proyeksi polaritas transisi majemuk sebelum direplika pada model terminal.
+### 3.3.3 Analisis Kebutuhan Sistem
 
-Keterangan perihal simpangan kuartil deviasi turut memvalidasi toleransi sensitivitas keragaman subteks ekspresif yang menopang validasi hasil silang-data eksperimen KIDO untuk mengukur akseptabilitas luaran pada kerangka *confidence mapping* (skor validasi numerik terjamin realistis).
+Tahapan ketiga dari persiapan adalah analisis kebutuhan sistem. Setelah studi literatur dilakukan secara menyeluruh dan dataset berhasil dikumpulkan, terdapat beberapa tantangan teknis utama yang teridentifikasi dan perlu diatasi dalam perancangan sistem.
+
+Tantangan pertama adalah ketidakcocokan detektor region berbasis *object detection* konvensional terhadap karakteristik domain coretan anak yang bersifat abstrak. Faster RCNN yang digunakan pada ITIN referensi dilatih menggunakan dataset COCO berisi *natural images*, sehingga kemampuan deteksinya tidak optimal untuk mengenali goresan tinta abstrak pada coretan anak. Untuk mengatasi hal ini, direncanakan penggantian Faster RCNN dengan pendekatan *ink-based bounding box detection* berbasis OpenCV yang secara langsung mengidentifikasi area konten visual melalui binarisasi dan operasi morfologi tanpa bergantung pada model deteksi objek yang berat.
+
+Tantangan kedua adalah belum adanya representasi emosi afektif kontinu dalam arsitektur multimodal yang ada. ITIN referensi hanya mengandalkan label emosi diskret, sehingga kehilangan informasi intensitas dan nuansa afektif yang dapat membedakan kondisi emosional secara lebih presisi. Untuk mengatasi hal ini, direncanakan integrasi komponen baru berupa **VA Regressor** berbasis RoBERTa yang dilatih pada dataset EmoBank, menghasilkan nilai Valence dan Arousal kontinu dari teks refleksi anak secara otomatis.
+
+Tantangan ketiga adalah keterbatasan arsitektur ITIN referensi dalam menyediakan alignment lintas modal yang cukup mendalam untuk domain data non-standar. Single-stage alignment pada ITIN referensi memberikan satu kesempatan penyelarasan antar modalitas yang belum tentu optimal. Untuk mengatasi hal ini, direncanakan penggantian dengan mekanisme *two-stage cross-attention* yang dilengkapi *residual connection* dan *SummaryAttn*, sehingga model dapat melakukan alignment awal pada tahap pertama dan penyempurnaan (*refinement*) pada tahap kedua.
+
+Selain kebutuhan fungsional model, analisis ini juga mengidentifikasi kebutuhan non-fungsional berupa kemampuan inferensi melalui antarmuka web yang memungkinkan penggunaan sistem secara interaktif oleh praktisi pendidikan dan kesehatan mental anak. Oleh karena itu, direncanakan pengembangan antarmuka berbasis FastAPI dengan visualisasi hasil prediksi emosi beserta nilai Valence-Arousal secara *real-time*.
+
+Indikator keberhasilan tahapan ini adalah terpetakannya seluruh kebutuhan teknis dan non-fungsional sistem secara terperinci. Luaran dari tahapan ini berupa spesifikasi arsitektur sistem dan daftar komponen yang akan dikembangkan pada Tahap 2 dan Tahap 3.
 
 ---
 
-## 3.4 Arsitektur Sistem
+## 3.4 Tahap 2: Pengembangan Model VA
 
-### 3.4.1 Arsitektur Keseluruhan
+Tahap kedua adalah pengembangan model VA Regressor, yaitu komponen yang bertugas memprediksi nilai Valence dan Arousal secara kontinu dari teks refleksi anak. Tahap ini didahulukan sebelum pengembangan sistem ITIN utama karena fitur VA yang dihasilkan akan menjadi salah satu masukan pada Tahap 3.
 
-Sistem yang dikembangkan terdiri dari beberapa komponen utama yang terintegrasi dalam arsitektur ITIN yang dimodifikasi (Shen et al., 2021). Diagram arsitektur keseluruhan ditunjukkan pada Gambar 3.3.
+### 3.4.1 Preprocessing Data EmoBank
+
+Sebelum digunakan untuk melatih VA Regressor, data teks dari EmoBank melewati tahapan pra-pemrosesan untuk menyesuaikan format input dengan arsitektur RoBERTa. Proses ini mencakup pembersihan teks dari karakter tidak relevan, normalisasi ke huruf kecil, tokenisasi menggunakan RoBERTa tokenizer dengan `max_length=128`, serta konversi ke tensor berupa `input_ids` dan `attention_mask`. Panjang maksimum 128 token dipilih berdasarkan distribusi panjang kalimat pada EmoBank yang sebagian besar tidak melampaui batas tersebut.
+
+Setelah pra-pemrosesan, data dibagi menjadi tiga himpunan sesuai dengan pembagian bawaan EmoBank, yaitu train, dev (development/validasi), dan test. Pembagian ini bersifat tetap mengikuti split resmi yang disediakan oleh dataset sehingga hasil eksperimen dapat dibandingkan secara langsung dengan penelitian lain yang menggunakan EmoBank. Normalisasi nilai target VA bersifat opsional dan dapat diaktifkan menggunakan argumen `--normalize_labels` apabila diperlukan penyeragaman skala sebelum pelatihan.
+
+### 3.4.2 Arsitektur VA Regressor
+
+Model regresi Valence-Arousal menggunakan arsitektur **RoBERTa** (Liu et al., 2019) sebagai encoder teks dengan penambahan *regression head* di atasnya. RoBERTa dipilih karena optimasi pelatihannya yang lebih robust dibandingkan BERT standar, terutama pada tugas regresi teks afektif. Arsitektur VA Regressor diilustrasikan pada Gambar 3.2.
+
+```mermaid
+flowchart TB
+    subgraph Tokenization ["Tokenization"]
+        A["Teks Input"] --> B["AutoTokenizer\n(roberta-base)"]
+        B --> IDS["input_ids\n[B, T]"]
+        B --> MASK["attention_mask\n[B, T]"]
+    end
+
+    subgraph Encoder ["Transformer Encoder"]
+        IDS --> C["RoBERTa-base\n(pretrained)"]
+        MASK --> C
+        C --> D["Hidden States\n[B, T, 768]"]
+        D --> E["[CLS] Token\n[B, 768]"]
+    end
+
+    subgraph Head ["Regression Head"]
+        E --> F["Linear Layer\n(768 → 2)"]
+        F --> G["Output [B, 2]"]
+    end
+
+    subgraph Output ["Output"]
+        G --> H["Valence\n(1 to 5)"]
+        G --> I["Arousal\n(1 to 5)"]
+    end
+```
+
+**[Gambar 3.2 Arsitektur VA Regressor]**
+
+Pada Gambar 3.2, arsitektur VA Regressor terdiri dari tiga blok utama: tokenisasi, encoder transformer, dan regression head. Proses dimulai dari **Teks Input** yang merupakan kalimat teks refleksi anak dalam bahasa Inggris, misalnya *"I drew this because I feel very happy today"*. Teks mentah ini belum dapat langsung diproses oleh model transformer dan perlu diubah ke dalam format numerik terlebih dahulu.
+
+Tahap selanjutnya adalah **AutoTokenizer (roberta-base)**, yaitu proses pemecahan teks menjadi unit-unit token menggunakan algoritma *Byte-Pair Encoding* (BPE). Tokenizer secara otomatis menambahkan token khusus `[CLS]` di awal dan `[SEP]` di akhir sekuens. Keluaran tokenizer berupa dua tensor, yaitu `input_ids` yang merepresentasikan indeks numerik setiap token dan `attention_mask` yang membedakan token nyata dari token padding. Panjang maksimum sekuens dibatasi 128 token sesuai konfigurasi pada Tabel 3.4.
+
+Kedua tensor tersebut kemudian diumpankan ke **RoBERTa-base**, sebuah model transformer berbasis *encoder-only* dengan 12 lapisan *self-attention* dan dimensi hidden sebesar 768. RoBERTa-base merupakan versi yang dioptimalkan dari BERT dengan strategi pelatihan yang lebih ketat, termasuk penghapusan tugas *Next Sentence Prediction* dan pelatihan pada korpus yang lebih besar. Setiap token diproses secara paralel menghasilkan **Hidden States** berdimensi `[B, T, 768]`. Dari seluruh hidden states tersebut, hanya representasi **token `[CLS]`** berdimensi `[B, 768]` yang diambil karena posisinya di awal sekuens memungkinkan *attention* model mengakumulasi informasi dari seluruh token lainnya.
+
+Representasi `[CLS]` kemudian diproyeksikan melalui **Linear Layer (768→2)** pada **Regression Head** tanpa fungsi aktivasi, menghasilkan dua nilai skalar kontinu yaitu **Valence** dan **Arousal** dalam tensor `[B, 2]` dengan rentang skala 1 hingga 5. VA Regressor hanya menghasilkan nilai mentah `[B, 2]` ini sebagai outputnya. Perlu diperhatikan bahwa proyeksi lanjutan ke dimensi 64 untuk keperluan integrasi ke sistem ITIN dilakukan secara terpisah di dalam pipeline ITIN, bukan di dalam modul VA Regressor itu sendiri.
+
+### 3.4.3 Pelatihan VA Regressor
+
+Pelatihan VA Regressor dilakukan menggunakan data EmoBank yang telah diproses pada tahap sebelumnya. Alur pelatihan diilustrasikan pada Gambar 3.3.
+
+```mermaid
+flowchart LR
+    subgraph Data ["Data Preparation"]
+        A[("EmoBank\nDataset")] --> B["Load & Split\ntrain/dev/test"]
+        B --> C["Tokenize\n(max_len=128)"]
+        C --> D["Normalize Labels\n(opsional)"]
+    end
+
+    subgraph Training ["Training Loop"]
+        D --> E["DataLoader\n(batch=16)"]
+        E --> F["Forward Pass"]
+        F --> G["Calculate Loss\n(ccc_weight×CCC +\n(1-ccc_weight)×MSE)"]
+        G --> H["Backward Pass"]
+        H --> I["Optimizer Step\n(AdamW)"]
+        I --> J["LR Scheduler\n(linear warmup)"]
+    end
+
+    subgraph Eval ["Evaluation"]
+        J --> K["Validation\nper epoch"]
+        K --> L["Metrics: MSE, RMSE,\nPearson r, Spearman ρ, CCC"]
+        L --> M{"Best Model?"}
+        M -->|Yes| N["Save Checkpoint"]
+        M -->|No| E
+    end
+```
+
+**[Gambar 3.3 Alur Pelatihan VA Regressor]**
+
+Pada Gambar 3.3, alur pelatihan VA Regressor terdiri dari tiga fase utama: persiapan data, training loop, dan evaluasi. Pada fase **Data Preparation**, tahap pertama adalah pembacaan dataset EmoBank dan pembagiannya menjadi tiga himpunan, yaitu train, dev (development/validasi), dan test. Himpunan dev digunakan untuk memantau performa selama pelatihan, sedangkan himpunan test digunakan untuk evaluasi akhir setelah pelatihan selesai. Selanjutnya, setiap kalimat ditokenisasi menggunakan AutoTokenizer roberta-base dengan panjang maksimum 128 token. Tahap terakhir pada fase ini adalah **normalisasi label**, yang bersifat opsional dan dapat diaktifkan menggunakan argumen `--normalize_labels`. Apabila diaktifkan, nilai target VA yang semula berada pada skala 1–5 akan dinormalisasi ke rentang yang lebih seragam sebelum digunakan sebagai target pelatihan.
+
+Pada fase **Training Loop**, data latih diumpankan melalui DataLoader dalam batch berukuran 16. Setiap iterasi terdiri dari *forward pass* untuk menghasilkan prediksi VA, penghitungan **loss gabungan** menggunakan formula `ccc_weight × CCC + (1 - ccc_weight) × MSE` dengan nilai `ccc_weight` default sebesar 0.5, *backward pass* untuk menghitung gradien, dan pembaruan bobot menggunakan optimizer AdamW. Penggunaan loss gabungan CCC dan MSE didasarkan pada temuan Acheampong et al. (2021) yang menunjukkan bahwa kombinasi keduanya lebih efektif dibandingkan MSE saja. Hal ini karena MSE sebagaimana didefinisikan pada Formula (7) di Bab 2 hanya mengoptimasi jarak numerik antara prediksi dan target tanpa memperhatikan kesesuaian pola distribusi, sehingga model dapat menghasilkan prediksi yang secara rata-rata mendekati target namun tidak mengikuti tren variasi emosional yang sebenarnya. Sebaliknya, CCC sebagaimana didefinisikan pada Formula (8) di Bab 2 secara eksplisit mengukur *agreement* distribusi dengan mempertimbangkan korelasi, perbedaan rata-rata, dan perbedaan variansi secara bersamaan. Dengan menggabungkan keduanya secara seimbang (`ccc_weight = 0.5`), model dioptimasi agar tidak hanya akurat secara nilai absolut tetapi juga konsisten dalam menangkap pola distribusi emosi pada data teks. Setelah pembaruan bobot, **LR Scheduler dengan linear warmup** menyesuaikan learning rate secara bertahap, dimulai dari nilai kecil pada awal pelatihan lalu meningkat secara linear hingga mencapai nilai target, kemudian menurun kembali. Strategi ini membantu model melakukan adaptasi awal yang lebih stabil sebelum memasuki fase pembelajaran penuh.
+
+Pada fase **Evaluation**, model dievaluasi pada himpunan dev di akhir setiap epoch menggunakan lima metrik secara bersamaan, yaitu MSE, RMSE, *Pearson r* untuk mengukur korelasi linear, *Spearman ρ* untuk mengukur korelasi peringkat, dan CCC untuk mengukur kesesuaian distribusi secara keseluruhan. Keputusan penyimpanan checkpoint didasarkan pada nilai CCC validasi terbaik. Strategi *best-checkpoint saving* ini memastikan bahwa model yang tersimpan adalah versi dengan kemampuan generalisasi terbaik, bukan sekadar model dari epoch terakhir yang berpotensi mengalami *overfitting*. Checkpoint terbaik inilah yang kemudian digunakan pada tahap 3.4.5 untuk mengekstraksi fitur VA dari seluruh data KIDO.
+
+Konfigurasi hyperparameter pelatihan VA Regressor disajikan pada Tabel 3.4.
+
+**Tabel 3.4 Hyperparameter Pelatihan VA Regressor**
+
+| Parameter | Nilai |
+|-----------|-------|
+| Base Model | RoBERTa-base (Liu et al., 2019) |
+| Learning Rate | 2e-5 |
+| Batch Size | 16 |
+| Epochs | 5 |
+| Loss Function | `ccc_weight × CCC + (1-ccc_weight) × MSE` |
+| CCC Weight (`ccc_weight`) | 0.5 |
+| Max Sequence Length | 128 |
+| Optimizer | AdamW |
+| Weight Decay | 0.01 |
+| LR Scheduler | Linear warmup |
+
+Pada Tabel 3.4, *Base Model* yang digunakan adalah RoBERTa-base karena kemampuannya yang lebih robust dibandingkan BERT standar pada tugas regresi teks afektif. *Learning Rate* ditetapkan pada nilai 2e-5, yang merupakan nilai umum untuk fine-tuning model berbasis transformer agar bobot pretrained tidak mengalami perubahan terlalu drastis selama pelatihan. *Batch Size* sebesar 16 dipilih dengan mempertimbangkan keterbatasan memori GPU RTX 3050, sekaligus memberikan estimasi gradien yang cukup stabil per iterasi. Jumlah *Epochs* sebesar 5 dianggap memadai untuk tugas regresi pada EmoBank mengingat ukuran dataset yang relatif besar (~10.000 kalimat), sehingga risiko underfitting dapat dihindari tanpa memperpanjang waktu komputasi secara berlebihan. *Loss Function* menggunakan formula gabungan `ccc_weight × CCC + (1-ccc_weight) × MSE` dengan nilai *CCC Weight* sebesar 0.5, artinya kontribusi CCC dan MSE dalam total loss dibobotkan secara seimbang; strategi ini memastikan model mengoptimalkan ketepatan nilai absolut (MSE) sekaligus kesesuaian distribusi prediksi terhadap target (CCC) secara proporsional. *Max Sequence Length* sebesar 128 token mencukupi untuk merepresentasikan hampir seluruh kalimat pada EmoBank tanpa membuang terlalu banyak konteks. *Optimizer* AdamW digunakan dengan *Weight Decay* sebesar 0.01 yang terintegrasi langsung, membantu mencegah overfitting secara lebih efektif dibandingkan Adam standar. *LR Scheduler* menggunakan strategi *linear warmup* yang menaikan learning rate secara bertahap dari nilai kecil di awal pelatihan hingga nilai target, kemudian secara linear menurunkannya kembali, sehingga model memiliki fase adaptasi yang stabil sebelum memasuki pembelajaran penuh.
+
+### 3.4.4 Evaluasi Model VA
+
+Setelah pelatihan selesai, performa VA Regressor dievaluasi menggunakan himpunan dev dan test dari EmoBank. Lima metrik digunakan secara bersamaan untuk memberikan gambaran performa yang komprehensif. *MSE* dan *RMSE* mengukur besarnya error prediksi secara absolut, di mana nilai yang lebih rendah menunjukkan prediksi yang lebih akurat. *Pearson r* mengukur kekuatan korelasi linear antara nilai prediksi dan nilai target, sedangkan *Spearman ρ* mengukur korelasi berbasis peringkat yang lebih robust terhadap outlier. *CCC* mengukur kesesuaian distribusi secara menyeluruh dengan mempertimbangkan korelasi, perbedaan rata-rata, dan perbedaan variansi secara bersamaan. Checkpoint dengan nilai CCC validasi tertinggi disimpan sebagai model terbaik untuk digunakan pada tahap selanjutnya.
+
+### 3.4.5 Ekstraksi Fitur VA
+
+Setelah model VA Regressor terbaik diperoleh, tahap berikutnya adalah menggunakannya untuk mengekstraksi nilai VA dari seluruh teks refleksi pada dataset KIDO. Proses ini dijalankan sekali untuk setiap split data (latih dan uji), dan hasilnya disimpan dalam format `.csv` untuk efisiensi loading pada Tahap 3. Dengan demikian, komputasi inferensi VA Regressor tidak perlu diulang pada setiap epoch pelatihan ITIN.
+
+---
+
+## 3.5 Tahap 3: Pengembangan Sistem ITIN
+
+Tahap ketiga merupakan inti penelitian, yaitu pengembangan sistem ITIN multimodal yang mengintegrasikan fitur visual, fitur tekstual, dan fitur VA menjadi satu sistem klasifikasi emosi yang terpadu. Tahap ini dibagi menjadi preprocessing data KIDO, perancangan arsitektur sistem, dan pelatihan model.
+
+### 3.5.1 Preprocessing Data KIDO
+
+Sebelum data KIDO dimasukkan ke dalam pipeline model, seluruh sampel melewati tahapan pra-pemrosesan yang disesuaikan untuk masing-masing modalitas. Pra-pemrosesan dibagi menjadi dua jalur, yaitu jalur gambar dan jalur teks, yang berjalan secara paralel dan independen.
+
+**A. Preprocessing Gambar**
+
+Gambar coretan anak memiliki karakteristik yang berbeda dari dataset citra konvensional, yaitu latar belakang putih dengan goresan tinta gelap yang bersifat abstrak. Kondisi ini menuntut pendekatan pra-pemrosesan yang *domain-specific*, bukan sekadar augmentasi generik. Tahapan pra-pemrosesan gambar secara lengkap disajikan pada Tabel 3.5.
+
+**Tabel 3.5 Tahapan Pra-Pemrosesan Gambar**
+
+| Tahap | Operasi | Keterangan |
+|-------|---------|------------|
+| 1 | Load Gambar (BGR) | Gambar dibaca menggunakan `cv2.imread()` dalam format BGR |
+| 2 | Konversi Grayscale | Menyederhanakan representasi piksel dari 3 kanal menjadi 1 kanal |
+| 3 | Auto Invert (mean > 127) | Jika rata-rata piksel > 127 (latar terang), gambar diinvert agar tinta menjadi putih di atas latar gelap, memudahkan binarisasi |
+| 4 | Binarisasi (Otsu/Adaptive) | Menghasilkan binary mask di mana piksel tinta bernilai 255 |
+| 5 | Operasi Morfologi (Close + Open) | *Closing* menutup celah kecil pada goresan; *Opening* menghilangkan noise piksel yang terisolasi |
+| 6 | Deteksi Kontur (`RETR_EXTERNAL`) | Mengidentifikasi batas luar area tinta membentuk kandidat bounding box. Jika ada objek di dalam objek lain (seperti donat, di mana ada lingkaran luar dan lubang di dalam), fitur RETR_EXTERNAL dalam cv2 hanya akan mendeteksi lingkaran luarnya saja dan mengabaikan lubang di dalamnya. |
+| 7 | Filter `min_area` + Penggabungan BBox (IoU ≥ 0.15) | Menyaring region terlalu kecil, lalu menggabungkan bounding box yang tumpang tindih |
+| 8 | Perhitungan Skor Region | Setiap region diberi skor: `0.7 × ink_ratio + 0.3 × min(1.0, relative_area × 5.0)` |
+| 9 | Seleksi Top-K Region | Memilih K=36 region dengan skor tertinggi |
+| 10 | Crop + Resize 224×224 + Normalisasi ImageNet | Region dipotong dari gambar asli, di-resize, lalu dinormalisasi untuk input ResNet50 |
+
+Pada Tabel 3.5, tahap pertama adalah **Load Gambar (BGR)** yang membaca gambar coretan menggunakan fungsi `cv2.imread()` dalam format BGR (*Blue-Green-Red*), yaitu format standar representasi warna pada OpenCV. Tahap kedua adalah **Konversi Grayscale** yang menyederhanakan representasi piksel dari 3 kanal warna menjadi 1 kanal intensitas, sehingga proses binarisasi pada tahap selanjutnya dapat berjalan secara langsung tanpa perlu menangani informasi warna yang tidak relevan untuk deteksi kontur goresan tinta.
+
+Tahap ketiga adalah **Auto Invert** yang secara otomatis memeriksa rata-rata nilai piksel seluruh gambar. Jika nilai rata-rata melebihi 127, sistem mengidentifikasi bahwa gambar memiliki latar belakang terang dengan goresan tinta gelap, lalu melakukan inversi agar tinta menjadi piksel terang di atas latar gelap. Inversi ini diperlukan karena tahap binarisasi berikutnya mengasumsikan objek target (tinta) bernilai piksel tinggi. Tahap keempat adalah **Binarisasi** yang mengonversi gambar grayscale menjadi citra biner menggunakan metode Otsu atau Adaptive thresholding, menghasilkan *binary mask* di mana piksel tinta bernilai 255 (putih) dan latar belakang bernilai 0 (hitam). Metode Otsu secara otomatis menentukan threshold optimal berdasarkan distribusi histogram, sementara metode Adaptive digunakan sebagai alternatif apabila kondisi pencahayaan gambar tidak seragam.
+
+Tahap kelima adalah **Operasi Morfologi** yang menerapkan dua jenis operasi secara berurutan: *Closing* untuk menutup celah kecil pada goresan yang mungkin terputus-putus akibat tekanan pena yang tidak konsisten, dan *Opening* untuk menghilangkan noise berupa piksel-piksel kecil terisolasi yang bukan merupakan bagian dari goresan. Tahap keenam adalah **Deteksi Kontur** menggunakan `cv2.findContours` dengan mode `RETR_EXTERNAL` yang hanya mengidentifikasi batas luar (*external contour*) dari setiap area tinta, mengabaikan kontur internal seperti lubang di dalam objek. Pendekatan ini memastikan setiap kelompok goresan yang saling terhubung diperlakukan sebagai satu entitas region tunggal.
+
+Tahap ketujuh adalah **Filter dan Penggabungan** yang menyaring kandidat bounding box berdasarkan `min_area` (default 300 piksel) untuk menghilangkan region yang terlalu kecil, kemudian menggabungkan bounding box yang saling tumpang tindih dengan threshold IoU ≥ 0.15 agar tidak terjadi duplikasi region pada area yang sama. Tahap kedelapan adalah **Perhitungan Skor Region** yang menggunakan formula `0.7 × ink_ratio + 0.3 × min(1.0, relative_area × 5.0)`, di mana `ink_ratio` merepresentasikan kepadatan goresan tinta dalam bounding box (bobot 70%) dan `relative_area` merepresentasikan proporsi luas region terhadap total gambar (bobot 30%). Pembobotan yang lebih besar pada `ink_ratio` memastikan region dengan konten goresan yang padat diprioritaskan.
+
+Tahap kesembilan adalah **Seleksi Top-K Region** yang memilih K=36 region dengan skor tertinggi sebagai masukan model, memastikan dimensi tensor bersifat seragam (*fixed-size*) untuk keperluan batching. Tahap kesepuluh adalah **Crop, Resize, dan Normalisasi** yang memotong setiap region dari gambar asli (bukan dari gambar biner), menskalakannya ke ukuran 224×224 piksel, lalu menerapkan normalisasi menggunakan mean dan standar deviasi ImageNet agar distribusi piksel sesuai dengan ekspektasi backbone ResNet50 yang telah dilatih pada ImageNet.
+
+Untuk keperluan *global context extraction* menggunakan ResNet18, gambar di-resize menjadi 224×224 piksel dan dinormalisasi menggunakan mean dan standar deviasi ImageNet. Setiap crop region yang dihasilkan pada tahap 6 juga melalui proses resize dan normalisasi yang sama sebelum diproses oleh ResNet50 per region. Hasil ekstraksi region features kemudian disimpan dalam format `.npz` agar tidak perlu diulang pada setiap epoch pelatihan.
+
+**B. Preprocessing Teks**
+
+Teks refleksi anak pada dataset KIDO merupakan kalimat narasi dalam bahasa Inggris dengan gaya penulisan spontan. Pra-pemrosesan teks dirancang untuk mempertahankan konteks emosional asli narasi anak sambil menyesuaikan format input dengan kebutuhan model BERT. Tahapan pra-pemrosesan teks disajikan pada Tabel 3.6.
+
+**Tabel 3.6 Tahapan Pra-Pemrosesan Teks**
+
+| Tahap | Operasi | Keterangan |
+|-------|---------|------------|
+| 1 | Pembersihan Teks | Penghapusan karakter khusus, URL, dan simbol tidak relevan |
+| 2 | Normalisasi Huruf | Konversi ke huruf kecil (*lowercase*) untuk konsistensi token |
+| 3 | Tokenisasi BERT | Menggunakan `BertTokenizer` dengan `max_length=128` |
+| 4 | Padding/Truncation | Penyeragaman panjang sekuens dengan token `[PAD]` |
+| 5 | Konversi ke Tensor | Menghasilkan `input_ids`, `attention_mask`, dan `token_type_ids` |
+
+Pada Tabel 3.6, tahap pertama adalah **Pembersihan Teks** yang menghapus karakter khusus, URL, dan simbol-simbol tidak relevan yang dapat mengganggu proses tokenisasi. Teks refleksi anak yang bersifat spontan terkadang mengandung artefak karakter yang tidak membawa makna emosional, sehingga pembersihan ini memastikan hanya konten linguistik bermakna yang dipertahankan. Tahap kedua adalah **Normalisasi Huruf** yang mengonversi seluruh teks ke huruf kecil (*lowercase*) untuk memastikan konsistensi representasi token; tanpa normalisasi ini, kata yang sama dengan variasi kapitalisasi akan dipetakan ke token yang berbeda oleh tokenizer.
+
+Tahap ketiga adalah **Tokenisasi BERT** yang memecah teks menjadi unit-unit subword menggunakan `BertTokenizer` dengan batas panjang maksimum `max_length=128`. Nilai 128 token dipilih karena teks refleksi anak pada KIDO umumnya berupa kalimat pendek hingga sedang yang tidak melampaui batas tersebut, sehingga informasi kontekstual tidak terpotong. Tokenizer secara otomatis menambahkan token khusus `[CLS]` di awal dan `[SEP]` di akhir sekuens sebagai penanda batas kalimat. Tahap keempat adalah **Padding/Truncation** yang menyeragamkan panjang seluruh sekuens dalam satu batch; kalimat yang lebih pendek dari `max_length` ditambahkan token `[PAD]` di bagian akhir, sedangkan kalimat yang melebihi batas dipotong. Penyeragaman panjang ini diperlukan agar tensor input memiliki dimensi yang seragam untuk pemrosesan paralel pada GPU. Tahap kelima adalah **Konversi ke Tensor** yang mengubah hasil tokenisasi menjadi tiga tensor PyTorch: `input_ids` berisi indeks numerik setiap token dalam kosakata BERT, `attention_mask` berisi nilai biner (1 untuk token nyata, 0 untuk padding) agar model mengabaikan posisi padding saat komputasi attention, dan `token_type_ids` berisi penanda segmen kalimat yang diperlukan oleh arsitektur BERT.
+
+### 3.5.2 Arsitektur Sistem ITIN
+
+**A. Arsitektur Keseluruhan**
+
+Sistem yang dikembangkan terdiri dari beberapa komponen utama yang terintegrasi dalam arsitektur ITIN yang dimodifikasi (Zhu et al., 2022). Diagram arsitektur keseluruhan ditunjukkan pada Gambar 3.4.
 
 ```mermaid
 flowchart TB
@@ -144,34 +335,35 @@ flowchart TB
     end
     
     subgraph FeatureExtraction ["Feature Extraction"]
-        IMG --> REGION["Region Feature Extractor<br/>(ResNet50 + Ink-based Detection)"]
-        IMG --> GLOBAL["Global Feature Extractor<br/>(ResNet18)"]
-        TXT --> BERT["BERT Encoder"]
-        TXT --> VA_REG["VA Regressor<br/>(RoBERTa)"]
+        IMG --> REGION["Region Feature Extractor\n(ResNet50 + Ink-based Detection)"]
+        IMG --> GLOBAL["Global Feature Extractor\n(ResNet18)"]
+        TXT --> BERT["BERT + BiGRU Encoder"]
+        TXT --> VA_REG["VA Regressor\n(RoBERTa, pretrained)"]
         
-        REGION --> FEAT_R["Region Features<br/>[K × 2048]"]
-        GLOBAL --> FEAT_G["Global Features<br/>[512]"]
-        BERT --> BIGRU["BiGRU"]
-        BIGRU --> FEAT_T["Text Features<br/>[T × 1024]"]
-        VA_REG --> FEAT_VA["VA Features<br/>[2]"]
+        REGION --> FEAT_R["Region Features [K × 2048]"]
+        GLOBAL --> FEAT_G["Global Features [512]"]
+        BERT --> FEAT_T["Text Features [T × 1024]"]
+        VA_REG --> FEAT_VA["VA Features [64]"]
     end
     
-    subgraph Fusion ["Cross-Modal Fusion"]
-        FEAT_R --> GATED["GatedFusionNew<br/>(Cross-Modal Attention)"]
+    subgraph Fusion ["Cross-Modal Fusion (Two-Stage)"]
+        FEAT_R --> GATED["GatedFusionNew\n(Two-Stage QKV Attention)"]
         FEAT_T --> GATED
-        GATED --> FUSED["Fused Features"]
+        GATED --> OUT_I["Fused Image [B, 1024]"]
+        GATED --> OUT_T["Fused Text [B, 1024]"]
     end
     
     subgraph Classification ["Dual-Branch Classifier"]
-        FUSED --> BRANCH_A["Image Branch"]
-        FUSED --> BRANCH_B["Text Branch"]
-        FEAT_G --> BRANCH_A
-        FEAT_VA --> BRANCH_A
-        FEAT_VA --> BRANCH_B
+        OUT_I --> BA["Branch A: [fused_img, img_ctx, va]\n1024+512+64 = 1600"]
+        FEAT_G --> BA
+        FEAT_VA --> BA
         
-        BRANCH_A --> LOGITS["Weighted Fusion"]
-        BRANCH_B --> LOGITS
-        LOGITS --> OUTPUT[/"Prediksi Emosi"/]
+        OUT_T --> BB["Branch B: [fused_txt, txt_ctx, va]\n1024+1024+64 = 2112"]
+        FEAT_VA --> BB
+        
+        BA --> WF["0.7 × Logits_A + 0.3 × Logits_B"]
+        BB --> WF
+        WF --> OUTPUT[/"Prediksi Emosi\n(Happy / Sad)"/]
     end
     
     Input --> FeatureExtraction
@@ -179,188 +371,374 @@ flowchart TB
     Fusion --> Classification
 ```
 
-**[Gambar 3.3 Arsitektur Sistem ITIN dengan Integrasi VA]**
+**[Gambar 3.4 Arsitektur Sistem ITIN dengan Integrasi VA]**
 
-Arsitektur sistem menerapkan prinsip pemrosesan per modalitas secara terpisah sebelum proses fusi lintas modal dilakukan. Jalur visual mengekstrak region feature dan global context, jalur teks menghasilkan token representation serta sentence context, sedangkan jalur VA menyuplai informasi afektif kontinu berbasis deskripsi. Desain ini dipilih agar karakteristik informasi dari tiap modalitas tetap terjaga sampai tahap integrasi.
+Pada Gambar 3.4, arsitektur sistem terdiri dari empat layer utama yang bekerja secara hierarkis: Input Layer, Feature Extraction, Cross-Modal Fusion, dan Dual-Branch Classifier. Pada **Input Layer**, sistem menerima dua masukan berupa pasangan gambar coretan anak dan deskripsi teks refleksi yang menyertai gambar tersebut. Kedua modalitas ini menjadi sumber informasi komplementer — gambar menyediakan informasi visual mengenai pola goresan, sedangkan teks menyediakan konteks naratif mengenai alasan di balik emosi yang digambarkan.
 
-Keputusan klasifikasi akhir dihitung melalui dual-branch classifier, sehingga kontribusi modalitas visual dan tekstual tetap dapat dipertahankan hingga level logits. Pendekatan tersebut meningkatkan ketahanan model terhadap kasus ketika satu modalitas lebih dominan daripada modalitas lainnya. Susunan komponen dari input hingga keluaran akhir diperlihatkan pada Gambar 3.3.
+Pada layer **Feature Extraction**, setiap modalitas diproses melalui jalur-jalur independen yang berjalan secara paralel. Gambar coretan diarahkan ke dua jalur ekstraksi visual: (1) **Region Feature Extractor** yang menggabungkan Ink-based Detection untuk mendeteksi area goresan bermakna dan ResNet50 sebagai backbone untuk menghasilkan vektor fitur per region berdimensi `[K × 2048]`, di mana K=36 adalah jumlah region yang dipilih; dan (2) **Global Feature Extractor** berbasis ResNet18 yang menghasilkan representasi konteks visual keseluruhan gambar berdimensi `[512]` tanpa melalui segmentasi region. Di sisi tekstual, deskripsi teks diarahkan ke dua jalur: (1) **BERT + BiGRU Encoder** yang menghasilkan representasi token berdimensi `[T × 1024]` untuk alignment detail lintas modal pada level kata-region; dan (2) **VA Regressor** berbasis RoBERTa yang telah dilatih pada EmoBank (Tahap 2) untuk menghasilkan fitur Valence-Arousal berdimensi `[64]` sebagai sinyal afektif kontinu. Keempat representasi fitur ini — region features, global features, text features, dan VA features — secara kolektif menyediakan informasi visual lokal, visual global, semantik tekstual, dan afektif emosional yang saling melengkapi.
 
-### 3.4.2 Komponen Feature Extraction
+Pada layer **Cross-Modal Fusion**, region features dan text features diumpankan ke modul **GatedFusionNew** yang mengimplementasikan two-stage QKV attention. Mekanisme ini menjalankan dua tahap alignment bidireksional: tahap pertama melakukan alignment awal antara region visual dan token teks, sedangkan tahap kedua melakukan *refinement* untuk memperbaiki keselarasan yang dihasilkan tahap pertama. Output modul ini berupa dua vektor terpisah, yaitu **Fused Image** `[B, 1024]` dan **Fused Text** `[B, 1024]`, yang masing-masing merepresentasikan modalitas visual dan tekstual yang telah diperkaya dengan informasi lintas modal. Pemisahan output menjadi dua vektor (bukan satu vektor gabungan) memungkinkan setiap modalitas mempertahankan identitasnya hingga tahap klasifikasi akhir.
 
-#### A. Region Feature Extractor
+Pada layer **Dual-Branch Classifier**, klasifikasi dilakukan melalui dua cabang terpisah yang masing-masing menerima fitur fusi modalitasnya, konteks modalitas tunggal, dan fitur VA. **Branch A** (Image Branch) menggabungkan fused image (`1024`), visual context dari ResNet18 (`512`), dan VA features (`64`) menghasilkan total dimensi `1600`. **Branch B** (Text Branch) menggabungkan fused text (`1024`), text context dari mean pooling BiGRU (`1024`), dan VA features (`64`) menghasilkan total dimensi `2112`. Fitur VA disuplai ke kedua branch secara bersamaan sehingga informasi afektif kontinu memengaruhi keputusan klasifikasi dari sisi visual maupun tekstual. Output akhir dihitung melalui weighted logit fusion dengan formula `0.7 × Logits_A + 0.3 × Logits_B`, di mana bobot yang lebih besar pada branch visual mencerminkan prioritas pada modalitas gambar sebagai media utama ekspresi emosi anak. Hasil akhir berupa prediksi kelas emosi (Happy atau Sad) beserta skor probabilitasnya. Selain itu, nilai Valence dan Arousal yang dihasilkan oleh VA Regressor juga diterjemahkan menjadi label emosi deskriptif agar lebih mudah diinterpretasikan oleh pengguna. Pemetaan nilai VA ke label emosi disajikan pada Tabel 3.7.
 
-Ekstraksi fitur region menggunakan pendekatan **ink-based detection** yang dirancang khusus untuk menangani karakteristik unik gambar coretan anak. Backbone yang digunakan adalah **ResNet50** (He et al., 2016) yang telah di-pretrain pada ImageNet. Proses ekstraksi fitur region meliputi:
+**Tabel 3.7 Pemetaan Nilai Valence-Arousal ke Label Emosi Deskriptif**
 
-```mermaid
-flowchart LR
-    A["Gambar Input"] --> B["Grayscale Conversion"]
-    B --> C["Binarization<br/>(Otsu/Adaptive)"]
-    C --> D["Morphological Operations<br/>(Dilate, Close, Open)"]
-    D --> E["Contour Detection"]
-    E --> F["Bounding Box Extraction"]
-    F --> G["Region Cropping"]
-    G --> H["ResNet50 Backbone"]
-    H --> I["Region Features<br/>[K × 2048]"]
-```
+| Valence | Arousal | Label Emosi |
+|---------|---------|-------------|
+| High | High | Excited |
+| High | Mid | Happy |
+| High | Low | Relaxed |
+| Mid | High | Angry |
+| Mid | Low | Calm |
+| Low | High | Tense |
+| Low | Mid | Sad |
+| Low | Low | Depressed |
 
-**[Gambar 3.4 Pipeline Ekstraksi Fitur Region]**
+Pada Tabel 3.7, nilai Valence dan Arousal masing-masing dikategorikan ke dalam tiga level (*High*, *Mid*, dan *Low*). Transisi pemetaan nilai dari skala regresi kontinu (1–5) ke dalam ketiga kategori diskret tersebut tidak menggunakan ambang batas statis, melainkan dicapai melalui perhitungan statistik adaptif menggunakan transformasi *Z-Score*. Mula-mula, setiap nilai prediksi ($x$) dikalibrasi terhadap nilai rata-rata ($\mu$) dan standar deviasi ($\sigma$) dari keseluruhan himpunan data sebagaimana dinyatakan pada formula berikut:
 
-Ekstraksi fitur region diawali dengan rangkaian praproses untuk memisahkan area tinta dari latar belakang kertas. Tahap grayscale, binarisasi, dan operasi morfologi bertujuan meningkatkan konsistensi deteksi kontur pada pola coretan yang bersifat abstrak. Kualitas tahap awal ini sangat menentukan ketepatan pembentukan bounding box sebagai dasar representasi visual.
+$$ Z = \frac{x - \mu}{\sigma} $$
 
-Region yang lolos seleksi kemudian dipotong dan diproyeksikan ke ruang fitur menggunakan backbone ResNet50 sehingga diperoleh vektor berdimensi tetap. Hasil akhirnya berupa kumpulan region features yang siap digunakan oleh modul fusi pada fase pelatihan maupun inferensi. Aliran proses teknis tersebut disajikan pada Gambar 3.4.
+Transformasi ini memastikan bahwa penentuan tinggi-rendahnya skor didasarkan pada sebaran nyata populasi anak secara spesifik. Selanjutnya, nilai hasil transformasi ($Z$) didiskritisasi di mana nilai $Z \ge 0.5$ (lebih dari 0.5 standar deviasi di atas rata-rata) ditetapkan sebagai *High*, nilai $Z \le -0.5$ (lebih dari 0.5 standar deviasi di bawah rata-rata) sebagai *Low*, dan sisa rentang di antaranya $(-0.5 < Z < 0.5)$ sebagai *Mid*. Apabila parameter statistik tidak mencukupi untuk penghitungan *Z-Score*, sistem dirancang untuk secara otomatis beralih menggunakan metode pembagian kuartil distribusi pada persentil ke-33 dan ke-66 sebagai cadangan (*fallback*).
 
-Ketetapan parameter hiper-arsitektural untuk mekanisme filterisasi fitur fungsional berbasis deteksi saturasi piksel tinta (*ink-based detection filter*) dijabarkan spesifik dalam Tabel 3.4:
+Kombinasi dari level kedua sumbu tersebut kemudian disilangkan untuk secara otomatis menghasilkan delapan label emosi deskriptif yang merujuk pada prinsip *Circumplex Model of Affect* (Russell, 1980). Sebagai ilustrasi, irisan kuadran *High Valence – High Arousal* dipetakan ke label **Excited** yang mengindikasikan kondisi emosi sangat positif dengan energi/aktivasi tinggi, sementara *Low Valence – Low Arousal* dipetakan ke label **Depressed** yang menandakan kondisi emosional negatif dengan ketiadaan energi fisik. Pendekatan kuantifikasi statistik dinamis dan pemetaan terstruktur ini memungkinkan pengguna akhir (seperti praktisi pendidikan maupun psikolog perkembangan anak) memperoleh potret emosional yang jauh lebih granular, stabil, dan adaptif terhadap karakteristik dataset unik mana pun ketimbang hanya murni mengandalkan output probabilitas label biner *Happy/Sad* dari klasifikasi utama.
 
-**Tabel 3.4 Parameter Deteksi Ink-based**
+**B. Justifikasi Modifikasi terhadap ITIN Referensi**
 
-| Parameter | Nilai | Deskripsi |
-|-----------|-------|-----------|
-| `k` | 36 | Jumlah region per gambar |
-| `backbone` | ResNet50 | Model backbone untuk ekstraksi fitur (He et al., 2016) |
-| `dilate` | 7 | Ukuran kernel morfologi |
-| `min_area` | 300 | Area minimum region (piksel) |
-| `merge_iou` | 0.15 | Threshold IoU untuk penggabungan |
+Arsitektur yang diimplementasikan merupakan adaptasi dari ITIN referensi (Zhu et al., 2022) dengan sejumlah modifikasi yang disesuaikan terhadap karakteristik domain coretan anak dan tujuan penelitian ini. Ringkasan perbedaan antara ITIN referensi dan implementasi penelitian ini disajikan pada Tabel 3.8.
 
-Sintesis konfigurasi penetapan nilai konstan pada Tabel 3.4 diorkestrasikan merujuk tujuan akuisisi kompromi presisi deteksi dengan ketegaran isolasi entropi visual (stabilitas tangkapan sub-region bernilai semantik). Nilai limitasi spasial `min_area` dikawinkan dengan batasan persilangan IoU pada toleransi `15%`, secara langsung mengeksekusi dekontaminasi blok-blok residual artifisial, sementara normalisasi *k=36* memaksa konvergensi ortodoks atas luaran bentuk berdimensi kaku di fase proyektif vektor akhir.
+**Tabel 3.8 Perbandingan Arsitektur ITIN Referensi dan Implementasi**
 
-Konsep regulasi uniformitas topologi data ini menjadi titik temu efisiensi saat integrasi pipa input tensor (Tensor DataLoader), menyederhanakan redundansi iterasi padding karena jaminan identitas skalar geometris antarsampel pra-pembelajaran hibrida komputasional.
+| Aspek | ITIN Referensi | Implementasi Penelitian | Alasan Modifikasi |
+|-------|---------------|------------------------|-------------------|
+| **Region Detection** | Faster RCNN (ResNet101, pretrained COCO) | Ink-based Detection (OpenCV) | Faster RCNN kurang cocok untuk goresan abstrak anak; ink-based lebih domain-spesifik |
+| **Region Backbone** | ResNet101 via Faster RCNN | ResNet50 standalone (2048-d) | Lebih efisien secara komputasi dengan representasi yang tetap memadai |
+| **Cross-Modal Fusion** | Single-stage attention | **Two-stage** QKV attention | Tahap refinement kedua meningkatkan presisi alignment lintas modal |
+| **Fused Output** | Satu vektor `C` | Dua vektor: `out_img` dan `out_txt` | Representasi terpisah mempertahankan kontribusi per-modalitas hingga level logits |
+| **Final Fusion** | Feature-level: `λ·F1 + (1-λ)·F2` | **Logit-level**: `0.7·A + 0.3·B` | Late fusion lebih fleksibel dan robust terhadap dominansi salah satu modalitas |
+| **Valence-Arousal** | ❌ Tidak ada | ✅ VA features dari RoBERTa (64-d) | **Novelty utama** — sinyal afektif kontinu yang tidak tertangkap fitur lain |
+| **Sequence Reduction** | Average pooling | **SummaryAttn** (learned pooling) | Attention pooling adaptif mempelajari bobot kepentingan tiap token |
+| **Residual Connection** | Tidak digunakan | ✅ Residual pada fusion MLP | Menjaga aliran gradien dan stabilitas training |
 
-#### B. Text Encoder
+Modifikasi terpenting yang sekaligus menjadi **novelty utama** penelitian ini adalah integrasi fitur Valence-Arousal. Dengan menambahkan nilai VA dari RoBERTa regressor ke dalam kedua branch classifier, sistem memperoleh sinyal emosional eksplisit yang melengkapi representasi multimodal secara menyeluruh.
 
-Encoding teks menggunakan arsitektur **BERT** (Devlin et al., 2019) yang dikombinasikan dengan **BiGRU** (Cho et al., 2014) untuk menghasilkan representasi kontekstual:
+**C. Modul Ekstraksi Fitur Visual**
 
-```mermaid
-flowchart LR
-    A["Teks Input"] --> B["BERT Tokenizer"]
-    B --> C["BERT-base<br/>(frozen)"]
-    C --> D["Hidden States<br/>[B, T, 768]"]
-    D --> E["BiGRU"]
-    E --> F["Token Features<br/>[B, T, 1024]"]
-    E --> G["Sentence Context<br/>[B, 1024]"]
-```
-
-**[Gambar 3.5 Arsitektur Text Encoder]**
-
-Pengolahan teks dirancang pada dua level representasi, yaitu level token untuk interaksi detail dan level kalimat untuk konteks global. BERT digunakan sebagai pembentuk embedding awal yang mempertahankan konteks dua arah, kemudian BiGRU memodelkan dependensi urutan agar alur narasi tetap terwakili. Kombinasi tersebut meningkatkan kemampuan model dalam menangkap nuansa emosional yang muncul dalam deskripsi.
-
-Representasi token dipakai pada modul alignment lintas modal, sedangkan sentence context dimanfaatkan pada cabang klasifikasi berbasis teks. Dengan demikian, sistem tidak hanya membaca token secara lokal, tetapi juga memahami kecenderungan makna kalimat secara menyeluruh. Rangkaian komputasi encoder teks tersebut ditampilkan pada Gambar 3.5.
-
-#### C. VA Regressor
-
-Model regresi Valence-Arousal menggunakan arsitektur **RoBERTa** (Liu et al., 2019) dengan regression head. RoBERTa dipilih karena performanya yang lebih baik pada tugas regresi dibandingkan BERT standar:
-
-```mermaid
-flowchart LR
-    A["Teks Input"] --> B["RoBERTa Tokenizer"]
-    B --> C["RoBERTa-base"]
-    C --> D["[CLS] Token<br/>[768]"]
-    D --> E["Linear Layer<br/>(768 → 2)"]
-    E --> F["Valence"]
-    E --> G["Arousal"]
-```
-
-**[Gambar 3.6 Arsitektur VA Regressor]**
-
-VA Regressor berfungsi memetakan deskripsi teks ke dua dimensi afektif kontinu, yakni valence dan arousal. RoBERTa-base dipilih sebagai encoder karena mampu menangkap pola bahasa yang berkorelasi dengan polaritas emosi dan tingkat aktivasi emosi secara lebih stabil. Pendekatan regresi dipertahankan agar keluaran model tetap merepresentasikan spektrum emosi, bukan hanya kategori diskret.
-
-Nilai VA tersebut kemudian diintegrasikan sebagai fitur tambahan pada arsitektur ITIN sehingga proses klasifikasi memperoleh sinyal afektif yang eksplisit. Strategi ini bermanfaat ketika informasi visual dan tekstual utama menunjukkan indikasi yang ambigu. Struktur ringkas modul VA Regressor dapat dilihat pada Gambar 3.6.
-
-### 3.4.3 Cross-Modal Fusion
-
-Mekanisme fusi lintas modalitas menggunakan **GatedFusionNew** yang mengimplementasikan dua tahap attention dan adaptive gating. Mekanisme ini diadaptasi dari arsitektur ITIN (Shen et al., 2021):
+Ekstraksi fitur visual menggunakan dua jalur yang berjalan paralel sebagaimana diilustrasikan pada Gambar 3.5. Jalur pertama adalah **Global Feature Extractor** berbasis ResNet18 untuk representasi konteks keseluruhan gambar, dan jalur kedua adalah **Region Feature Extractor** yang menggabungkan pendekatan *ink-based detection* dengan backbone ResNet50 untuk representasi lokal per area goresan.
 
 ```mermaid
 flowchart TB
-    subgraph Stage1 ["Tahap 1: First Alignment"]
-        V1["Region Features"] --> QKV1["QKV Attention"]
-        V2["Text Features"] --> QKV1
-        QKV1 --> WV1["Word→Region Alignment"]
-        QKV1 --> WV2["Region→Word Alignment"]
+    subgraph Detection ["Ink-Based Detection"]
+        A["Gambar Input\n(JPG/PNG)"] --> BGR["Load BGR\ncv2.imread()"]
+        BGR --> GRAY["Grayscale\nConversion"]
+        GRAY --> INVERT{"Auto Invert?\nmean > 127"}
+        INVERT -->|Ya| INV["Invert Image\n(putihkan bg)"]
+        INVERT -->|Tidak| KEEP["Keep Original"]
+        INV --> BIN["Binarization\n(Otsu/Adaptive)"]
+        KEEP --> BIN
+        BIN --> MORPH["Morphology\nClose + Open"]
+        MORPH --> CONTOUR["Find Contours\nRERT_EXTERNAL"]
+        CONTOUR --> BBOX["Extract BBox\n+ Filter min_area"]
+        BBOX --> MERGE["Merge Overlapping\n(IoU ≥ 0.15)"]
+        MERGE --> SCORE["Calculate Score\n0.7×ink_ratio +\n0.3×relative_area"]
+        SCORE --> TOPK["Keep Top-K\nRegions (K=36)"]
     end
-    
-    subgraph Stage2 ["Tahap 2: Second Alignment"]
-        WV1 --> QKV2["QKV Attention"]
-        WV2 --> QKV2
-        QKV2 --> FV1["Refined Region"]
-        QKV2 --> FV2["Refined Text"]
+
+    subgraph Extraction ["Feature Extraction per Region"]
+        TOPK --> CROP["Crop Region\nfrom Original"]
+        CROP --> RESIZE["Resize 224×224"]
+        RESIZE --> NORM["Normalize\nImageNet μ, σ"]
+        NORM --> RESNET["ResNet50\n(pretrained)"]
+        RESNET --> POOL["Global Avg Pooling"]
+        POOL --> FEAT["Feature Vector\n[K, 2048]"]
+        FEAT --> NPZ["Simpan .npz\nfeatures, boxes,\nscores, h, w"]
     end
-    
-    subgraph Stage3 ["Tahap 3: Gating"]
-        FV1 --> GATE["Adaptive Gates<br/>(Sigmoid)"]
-        FV2 --> GATE
-        V1 --> GATE
-        V2 --> GATE
+
+    A --> I["ResNet18\n(224×224)"]
+    I --> J["Visual Context\n[B, 512]"]
+```
+
+**[Gambar 3.5 Pipeline Ekstraksi Fitur Visual]**
+
+Pada Gambar 3.5, jalur pertama (**Global Feature Extractor**) memproses gambar coretan secara utuh tanpa segmentasi region. Gambar di-resize menjadi 224×224 piksel dan dinormalisasi menggunakan mean dan standar deviasi ImageNet, kemudian diumpankan ke ResNet18 pretrained yang secara langsung menghasilkan representasi visual context berdimensi `[B, 512]`. Fitur global ini merangkum karakteristik keseluruhan gambar — seperti komposisi umum, distribusi goresan, dan proporsi ruang kosong — yang berfungsi sebagai konteks pelengkap pada cabang klasifikasi visual (Branch A).
+
+Pada jalur kedua (**Region Feature Extractor**), gambar coretan dibaca menggunakan `cv2.imread()` dalam format BGR, kemudian dikonversi ke grayscale. Langkah berikutnya adalah **Auto Invert** — sistem secara otomatis memeriksa apakah rata-rata piksel gambar melebihi 127. Jika ya, berarti gambar memiliki latar belakang terang dengan goresan gelap, sehingga gambar diinvert terlebih dahulu agar tinta menjadi piksel terang di atas latar gelap, yang memudahkan proses binarisasi. Setelah binarisasi menggunakan metode Otsu atau Adaptive, dua operasi morfologi diterapkan secara berurutan: **Closing** untuk menutup celah kecil yang mungkin ada di dalam goresan yang terputus-putus, dan **Opening** untuk menghilangkan noise piksel kecil yang terisolasi.
+
+Selanjutnya, kontur luar (*external contours*) diidentifikasi menggunakan `cv2.findContours` dengan flag `RETR_EXTERNAL`. Dari setiap kontur, bounding box diekstraksi dan difilter berdasarkan `min_area` untuk menyingkirkan region yang terlalu kecil. Bounding box yang saling tumpang tindih kemudian digabungkan menggunakan threshold IoU ≥ 0.15. Setiap region yang tersisa diberi skor menggunakan Formula (11) pada Bab 2, dengan substitusi nilai parameter spesifik sebagai berikut:
+
+$$\text{score} = 0.7 \times \text{ink\_ratio} + 0.3 \times \min(1.0,\ \text{relative\_area} \times 5.0)$$
+
+di mana $\alpha = 0.7$ dan $\beta = 5.0$ sesuai notasi umum Formula (11). `ink_ratio` ($R_{ink}$) adalah rasio piksel tinta dalam bounding box (bobot 70%) dan `relative_area` ($R_{area}$) adalah rasio luas box terhadap total gambar (bobot 30%). Region dengan skor tertinggi dipilih sebagai Top-K = 36 region yang akan diekstraksi fiturnya. Setiap region di-crop dari gambar asli, di-resize ke 224×224, dinormalisasi menggunakan mean dan standar deviasi ImageNet, kemudian diproses oleh ResNet50 dan Global Average Pooling untuk menghasilkan vektor fitur `[K, 2048]`. Seluruh hasil disimpan dalam format `.npz` yang memuat lima field: `features [K, 2048]`, `boxes [K, 4]`, `scores [K]`, `image_h`, dan `image_w`.
+
+**Tabel 3.9 Parameter Ink-Based Detection**
+
+| Parameter | Nilai Default | Deskripsi |
+|-----------|--------------|-----------|
+| `--k` | 36 | Jumlah region per gambar (Top-K) |
+| `--backbone` | resnet50 | Backbone: `resnet18` (512-d) atau `resnet50` (2048-d) |
+| `--invert` | auto | Mode invert: `auto` (cek mean>127 otomatis) / `yes` / `no` |
+| `--binarize` | otsu | Metode binarisasi: `otsu` atau `adaptive` |
+| `--dilate` | 7 | Ukuran kernel morfologi |
+| `--close_iter` | 2 | Jumlah iterasi operasi *Closing* (menutup celah pada goresan) |
+| `--open_iter` | 0 | Jumlah iterasi operasi *Opening* (menghilangkan noise) |
+| `--min_area` | 300 | Area minimum bounding box (piksel) |
+| `--merge_iou` | 0.15 | Threshold IoU untuk penggabungan bounding box |
+
+Pada Tabel 3.9, parameter `--k` ditetapkan pada nilai 36 yang berarti setiap gambar coretan akan menghasilkan tepat 36 region sebagai masukan model; nilai ini memastikan dimensi tensor bersifat seragam (*fixed-size*) sehingga proses batching pada DataLoader dapat berjalan tanpa padding tambahan. Parameter `--backbone` menggunakan ResNet50 yang menghasilkan vektor fitur berdimensi 2048, namun ResNet18 (512-d) dapat digunakan sebagai alternatif yang lebih ringan. Parameter `--invert` dengan nilai `auto` memungkinkan sistem mendeteksi secara otomatis apakah gambar perlu diinvert berdasarkan rata-rata piksel, sehingga tidak diperlukan konfigurasi manual untuk setiap gambar. Parameter `--binarize` menentukan metode thresholding, di mana `otsu` digunakan sebagai default karena secara adaptif menentukan threshold optimal berdasarkan distribusi histogram piksel. Parameter `--close_iter` sebesar 2 berarti operasi *Closing* dijalankan sebanyak dua iterasi untuk memastikan celah-celah kecil pada goresan yang terputus-putus dapat tertutup sepenuhnya, sedangkan `--open_iter` sebesar 0 berarti operasi *Opening* tidak dijalankan secara default karena noise pada gambar coretan anak umumnya sudah tertangani oleh filter `min_area`. Parameter `--min_area` sebesar 300 piksel menyaring region yang terlalu kecil, sedangkan `--merge_iou` sebesar 0.15 menggabungkan bounding box yang tumpang tindih melebihi threshold tersebut agar tidak terjadi ekstraksi fitur berulang pada area yang sama.
+
+
+**D. Modul Ekstraksi Fitur Teks**
+
+Encoding teks menggunakan arsitektur **BERT** (Devlin et al., 2019) yang dikombinasikan dengan **BiGRU** (Cho et al., 2014) untuk menghasilkan representasi pada dua level, yaitu level token untuk interaksi detail lintas modal dan level kalimat untuk konteks global. Arsitektur modul teks diilustrasikan pada Gambar 3.6.
+
+```mermaid
+flowchart TB
+    subgraph BERT ["BERT Layer"]
+        A["input_ids [B, T]"] --> B["BERT-base\n(frozen)"]
+        C["attention_mask [B, T]"] --> B
+        B --> D["last_hidden_state\n[B, T, 768]"]
+        D --> DROP["Dropout"]
     end
-    
-    subgraph Stage4 ["Tahap 4: Fusion"]
-        GATE --> CAT["Concatenation + MLP"]
-        CAT --> ATTN["Summary Attention"]
-        ATTN --> OUT_I["Fused Image<br/>[B, 1024]"]
-        ATTN --> OUT_T["Fused Text<br/>[B, 1024]"]
+
+    subgraph GRU ["BiGRU Layer"]
+        DROP --> F["BiGRU\n(hidden=1024,\nbidirectional)"]
+        F --> G["Avg(Forward + Backward)\n→ Token Features\n[B, T, 1024]"]
+        G --> E["Word Features\n[B, T, 1024]"]
+        G --> J["Mean Pooling\n→ Text Context\n[B, 1024]"]
     end
 ```
 
-**[Gambar 3.7 Mekanisme GatedFusionNew]**
+**[Gambar 3.6 Arsitektur Modul Ekstraksi Fitur Teks]**
 
-Mekanisme fusi dirancang melalui dua tahap alignment agar relasi region-word dapat dipertajam secara progresif. Tahap pertama membentuk keterkaitan awal antarmodalitas, sedangkan tahap kedua melakukan penyelarasan ulang untuk memperkuat pasangan informasi yang relevan. Dengan strategi bertingkat ini, representasi lintas modal menjadi lebih selektif sebelum memasuki tahap klasifikasi.
+Pada Gambar 3.6, modul ekstraksi fitur teks terdiri dari dua sub-modul yang bekerja secara berurutan. Pada sub-modul **BERT Layer**, `input_ids` dan `attention_mask` diumpankan ke BERT-base yang bobotnya dibekukan (*frozen*) selama pelatihan ITIN agar representasi pretrained tidak berubah. Output BERT berupa `last_hidden_state` berdimensi `[B, T, 768]` kemudian dilewatkan melalui lapisan **Dropout** sebelum diteruskan ke BiGRU, berfungsi sebagai regularisasi antara dua encoder yang berbeda.
 
-Sesudah alignment, modul gating mengatur besar kontribusi informasi lintas modal yang diteruskan. Mekanisme ini berfungsi menekan noise dari pasangan region-word yang tidak informatif sekaligus mempertahankan sinyal yang mendukung keputusan kelas. Alur lengkap proses alignment, gating, dan ringkasan fitur disajikan pada Gambar 3.7.
+Pada sub-modul **BiGRU Layer**, hidden states dari Dropout diproses oleh BiGRU bidireksional dengan `hidden_size=1024`. BiGRU menghasilkan dua set hidden states: arah maju (*forward*) dan arah mundur (*backward*), masing-masing berdimensi `[B, T, 1024]`. Keduanya kemudian dirata-ratakan elemen per elemen menghasilkan **Token Features** berdimensi `[B, T, 1024]` yang merepresentasikan setiap token dengan konteks dua arah. Token features ini digunakan pada modul GatedFusionNew untuk alignment lintas modal. Secara paralel, **Mean Pooling** diterapkan pada dimensi waktu (T) dari token features untuk menghasilkan **Text Context** berdimensi `[B, 1024]` sebagai representasi kalimat secara keseluruhan yang digunakan pada cabang klasifikasi tekstual.
 
-Formula (6) *scaled dot-product attention* (Vaswani et al., 2017) juga digunakan untuk menghitung bobot atensi saat menyelaraskan representasi lintas modal pada modul fusi.
+**E. Modul Cross-Modal Interaction dan Gated Fusion**
 
-### 3.4.4 Dual-Branch Classifier
+Modul ini merupakan implementasi dari mekanisme *cross-modal interaction* sebagaimana dinyatakan pada tujuan penelitian poin ketiga (Bab 1), yaitu membuktikan efektivitas interaksi lintas modal dalam menyelaraskan pesan emosional antara gambar dan tulisan refleksi anak. Dalam konteks arsitektur ITIN, *cross-modal interaction* merujuk pada proses di mana representasi dari dua modalitas yang berbeda — region visual dan token teks — saling bertukar informasi melalui mekanisme attention sehingga setiap modalitas diperkaya dengan konteks dari modalitas lainnya. Implementasi konkretnya menggunakan modul **GatedFusionNew** yang menggabungkan dua komponen utama: (1) *cross-modal alignment* berbasis QKV attention dua tahap untuk menghitung korespondensi antara setiap region gambar dan setiap kata dalam teks, serta (2) *adaptive cross-modal gating* untuk menyaring pasangan region–kata yang tidak selaras dan memperkuat interaksi yang relevan secara emosional. Alur mekanisme ini diilustrasikan pada Gambar 3.7.
 
-Klasifikasi akhir menggunakan arsitektur dual-branch yang menggabungkan informasi dari kedua modalitas:
+```mermaid
+flowchart TB
+    subgraph Stage1 ["Stage 1: First Alignment"]
+        V1["Image Regions [B, R, D]"] --> Q1["img_query_fc"]
+        V1 --> K1["img_key_fc"]
+        V2["Text Tokens [B, T, D]"] --> Q2["txt_query_fc"]
+        V2 --> K2["txt_key_fc"]
 
-**Tabel 3.5 Dimensi Input Dual-Branch Classifier**
+        Q2 --> ATT1["QKV Attention\n(Q=txt, K=img, V=img)"]
+        K1 --> ATT1
+        V1 --> ATT1
+        ATT1 --> WV1["weighted_v1\n(word→region)"]
 
-| Branch | Input Features | Dimensi Total |
-|--------|---------------|---------------|
-| Image Branch | [fused_img, img_ctx, va_proj] | 1024 + 512 + 64 = 1600 |
-| Text Branch | [fused_txt, txt_ctx, va_proj] | 1024 + 1024 + 64 = 2112 |
+        Q1 --> ATT2["QKV Attention\n(Q=img, K=txt, V=txt)"]
+        K2 --> ATT2
+        V2 --> ATT2
+        ATT2 --> WV2["weighted_v2\n(region→word)"]
+    end
 
-Tabel komposisi dimensi menunjukkan bahwa kedua cabang menerima konteks yang berbeda namun saling melengkapi. Image branch menekankan konteks visual global, sedangkan text branch menekankan konteks semantik kalimat. Perbedaan struktur dimensi ini dirancang untuk mempertahankan kekuatan masing-masing modalitas sebelum proses penggabungan logits.
+    subgraph Stage2 ["Stage 2: Second Alignment (Refinement)"]
+        WV1 --> WQ2["w_txt_query_fc"]
+        WV1 --> WK2["w_txt_key_fc"]
+        WV2 --> WQ1["w_img_query_fc"]
+        WV2 --> WK1["w_img_key_fc"]
 
-Output akhir klasifikasi dihitung dengan mekanisme fusi berbobot (*weighted fusion*) seperti yang didefinisikan pada Formula (9) di BAB 2.
-Dengan bobot default: $w_{img} = 0.7$ dan $w_{txt} = 0.3$, prediksi akhir berasal dari kombinasi terkontrol antara keluaran cabang visual dan cabang tekstual.
+        WQ2 --> ATT3["QKV Attention"]
+        WK1 --> ATT3
+        WV2 --> ATT3
+        ATT3 --> FV1["fused_v1"]
 
-### 3.4.5 Arsitektur Antarmuka Web
+        WQ1 --> ATT4["QKV Attention"]
+        WK2 --> ATT4
+        WV1 --> ATT4
+        ATT4 --> FV2["fused_v2"]
+    end
 
-Sebagai pelengkap dari pipeline prediksi untuk interaksi pengguna, **arsitektur Web API** dibangun sebagai jembatan antara model terkomputasi dan pengguna akhir. Backend mengandalkan fungsionalitas asinkron FastAPI untuk mengorkestrasi logika inferensi *multimodal image-text*, sedangkan sisi *frontend* dikonfigurasi menggunakan sintesis *template* Jinja2 untuk menghasilkan *HyperText Markup Language* (HTML) terkompilasi.
+    subgraph Stage3 ["Stage 3: Gating (dengan L2 Norm)"]
+        FV1 --> L2A["L2 Norm"]
+        FV2 --> L2B["L2 Norm"]
+        V1 --> L2C["L2 Norm"]
+        V2 --> L2D["L2 Norm"]
+
+        L2C --> DOT1["Dot Product"]
+        L2B --> DOT1
+        DOT1 --> GATE1["σ → gate_v1"]
+
+        L2D --> DOT2["Dot Product"]
+        L2A --> DOT2
+        DOT2 --> GATE2["σ → gate_v2"]
+    end
+
+    subgraph Stage4 ["Stage 4: Fusion + Reduction"]
+        V1 --> CAT1["Concat\n[v1, fused_v2, gate_v1]"]
+        FV2 --> CAT1
+        GATE1 --> CAT1
+        CAT1 --> FUSE1["fuse_img MLP\n+ Residual"]
+        FUSE1 --> SUM1["SummaryAttn"]
+        SUM1 --> OI["out_img [B, D]"]
+
+        V2 --> CAT2["Concat\n[v2, fused_v1, gate_v2]"]
+        FV1 --> CAT2
+        GATE2 --> CAT2
+        CAT2 --> FUSE2["fuse_txt MLP\n+ Residual"]
+        FUSE2 --> SUM2["SummaryAttn"]
+        SUM2 --> OT["out_txt [B, D]"]
+    end
+```
+
+**[Gambar 3.7 Mekanisme GatedFusionNew (Two-Stage)]**
+
+Pada Gambar 3.7, GatedFusionNew terdiri dari empat stage yang berurutan. Pada **Stage 1 (First Alignment)**, setiap modalitas memiliki pasangan linear layer terpisah untuk menghasilkan representasi query dan key: `img_query_fc`, `img_key_fc` untuk modalitas visual, dan `txt_query_fc`, `txt_key_fc` untuk modalitas tekstual. Dua operasi QKV Attention bidireksional kemudian dijalankan: yang pertama menggunakan Query dari teks dan Key-Value dari gambar untuk menghasilkan `weighted_v1` (word→region alignment), sedangkan yang kedua menggunakan Query dari gambar dan Key-Value dari teks untuk menghasilkan `weighted_v2` (region→word alignment). Formula attention yang digunakan adalah *scaled dot-product attention*: $\text{Attention}(Q, K, V) = \text{softmax}(QK^T / \sqrt{d_k}) \times V$ (Vaswani et al., 2017).
+
+Pada **Stage 2 (Second Alignment)**, hasil weighted dari Stage 1 menjadi input untuk tahap refinement dengan set linear layer baru (`w_img_query_fc`, `w_img_key_fc`, `w_txt_query_fc`, `w_txt_key_fc`). Dua QKV Attention kembali dijalankan untuk menghasilkan `fused_v1` dan `fused_v2` yang merupakan representasi hasil penyempurnaan alignment tahap pertama.
+
+Pada **Stage 3 (Gating)**, nilai gate dihitung berdasarkan dot product antara representasi yang telah melalui **L2 Normalization**. Keempat tensor — `fused_v1`, `fused_v2`, `V1` (image asli), dan `V2` (text asli) — semuanya di-L2-normalize terlebih dahulu sebelum dot product dilakukan. `gate_v1` dihitung dari dot product antara L2-norm(`V1`) dan L2-norm(`fused_v2`), kemudian dilewatkan fungsi sigmoid; demikian pula `gate_v2` dari dot product antara L2-norm(`V2`) dan L2-norm(`fused_v1`). L2 normalization sebelum dot product memastikan perhitungan skor keselarasan tidak dipengaruhi oleh besaran magnitudo vektor.
+
+Pada **Stage 4 (Fusion + Reduction)**, untuk jalur image, tiga tensor digabungkan: `[v1, fused_v2, gate_v1]` — yaitu fitur image asli, hasil fusi dari sisi teks, dan nilai gate sebagai bobot keselarasan. Hasil concatenation diproses oleh MLP dengan *residual connection* (`fuse_img MLP + Residual`), lalu dirangkum menjadi satu vektor `out_img [B, D]` menggunakan **SummaryAttn** yang secara adaptif mempelajari bobot kepentingan tiap token. Proses serupa berlaku untuk jalur teks menggunakan `[v2, fused_v1, gate_v2]` menghasilkan `out_txt [B, D]`.
+
+**F. Dual-Branch Classifier**
+
+Klasifikasi akhir menggunakan arsitektur dual-branch di mana setiap cabang menerima fitur fusi modalitasnya masing-masing yang diperkaya dengan fitur VA dan konteks modalitas tunggal. Komposisi dimensi input tiap cabang disajikan pada Tabel 3.10.
+
+**Tabel 3.10 Dimensi Input Dual-Branch Classifier**
+
+| Branch | Komponen Input | Dimensi | Total |
+|--------|---------------|---------|-------|
+| **Image Branch (A)** | Fused Image (`out_img`) | 1024 | **1600** |
+| | Visual Context (ResNet18) | 512 | |
+| | VA Features | 64 | |
+| **Text Branch (B)** | Fused Text (`out_txt`) | 1024 | **2112** |
+| | Text Context (mean pool) | 1024 | |
+| | VA Features | 64 | |
+
+Penetapan konfigurasi dan dimensi input pada Tabel 3.10 merupakan usulan arsitektural dalam penelitian ini. Meskipun dimensi dasar seperti *Fused Image/Text* (1024) serta *Context* visual (512) dan tekstual (1024) merujuk pada standar keluaran *encoder* arsitektur asalnya (seperti ResNet18 dan BiGRU pada kerangka Zhu dkk., 2022), penggabungannya ke dalam arsitektur klasifikasi *dual-branch* yang terpisah serta injeksi fitur khusus adalah modifikasi orisinal penelitian ini. Pada Image Branch (A), fitur menerima tiga komponen input yang digabungkan melalui operasi *concatenation*. Komponen pertama adalah *Fused Image* (`out_img`) berdimensi 1024, yaitu representasi visual hasil dari proses interaksi lintas modal *two-stage cross-attention* dan *gating*. Komponen kedua adalah *Visual Context* berdimensi 512 dari ResNet18 yang mewakili konteks gambar secara global. Komponen ketiga yang murni diusulkan dalam riset ini adalah *VA Features* berdimensi 64 untuk menyediakan sinyal afektif kontinu dari teks. Ketiga komponen tersebut menghasilkan total dimensi baru sebesar 1600 untuk input lapisan *fully connected* Branch A. Untuk Text Branch (B), struktur input juga dirancang spesifik dengan tiga komponen: *Fused Text* (`out_txt`) berdimensi 1024, *Text Context* berdimensi 1024 dari hasil *mean pooling* BiGRU, serta *VA Features* berdimensi 64 yang sama dengan Branch A. Total dimensi Branch B adalah 2112, lebih besar dari Branch A karena dimensi *text context* (1024) yang lebih besar dari *visual context* (512), mencerminkan kapasitas representasi semantik yang lebih kaya pada modalitas teks. Dimensi agregat akhir (1600 dan 2112) tidak terdapat pada arsitektur ITIN bawaan dan murni dikembangkan untuk mengakomodasi integrasi sinyal Valence-Arousal dengan representasi multimodal.
+
+Output akhir klasifikasi dihitung menggunakan *weighted logit fusion* berdasarkan Formula (9) pada Bab 2, dengan substitusi nilai bobot spesifik sebagai berikut:
+
+$$\text{logits\_final} = 0.7 \times \text{logits}_A + 0.3 \times \text{logits}_B$$
+
+Pada formula di atas, $w_{img} = 0.7$ dan $w_{txt} = 0.3$ sesuai notasi umum Formula (9). Bobot 0.7 pada branch visual mencerminkan prioritas yang lebih besar pada informasi visual, mengingat gambar coretan merupakan modalitas utama ekspresi emosi anak. Bobot ini bersifat dapat dikonfigurasi dan menjadi salah satu variabel dalam ablation study.
+
+### 3.5.3 Pelatihan ITIN Classifier
+
+Setelah arsitektur sistem dirancang dan fitur-fitur telah diekstraksi, tahap berikutnya adalah pelatihan model ITIN secara multimodal. Alur pelatihan diilustrasikan pada Gambar 3.8.
+
+```mermaid
+flowchart LR
+    A["Load Multimodal Dataset\n(.npz + .csv + teks)"] --> B["Initialize ITIN Model"]
+    B --> C["Training Loop\n(CrossEntropy Loss)"]
+    C --> D["Evaluate Accuracy\n(val set)"]
+    D --> E["Save Best Checkpoint"]
+    E --> F["Generate Evaluation Artifacts"]
+```
+
+**[Gambar 3.8 Alur Pelatihan ITIN Classifier]**
+
+Pada fase ini, fitur region (`.npz`), fitur VA (`.csv`), dan fitur teks diproses secara terpadu melalui DataLoader agar model mempelajari relasi komplementer antar modalitas. Proses ini merupakan inti eksperimen utama dalam penelitian ini.
+
+Pada setiap iterasi pelatihan, data batch diumpankan ke model melalui *forward pass* yang secara berurutan menjalankan ekstraksi fitur, cross-modal fusion, dan klasifikasi dual-branch hingga menghasilkan logits gabungan menggunakan formula weighted logit fusion `0.7 × logits_A + 0.3 × logits_B`. Logits gabungan tersebut kemudian dihitung loss-nya menggunakan **Cross-Entropy Loss** sebagaimana didefinisikan pada Formula (12) di Bab 2, terhadap label emosi ground truth (0 untuk Happiness, 1 untuk Sadness). Setelah loss dihitung, *backward pass* menghitung gradien terhadap seluruh parameter yang dapat dilatih, kemudian optimizer AdamW memperbarui bobot model berdasarkan gradien tersebut.
+
+Konfigurasi hyperparameter pelatihan ITIN disajikan pada Tabel 3.11.
+
+**Tabel 3.11 Hyperparameter Pelatihan ITIN**
+
+| Parameter | Nilai |
+|-----------|-------|
+| Learning Rate | 1e-3 |
+| Batch Size | 16 |
+| Epochs | 10 |
+| Weight Decay | 1e-5 |
+| Dropout | 0.1 |
+| Loss Function | Cross-Entropy Loss |
+| `img_dim` | 2048 |
+| `embed_size` | 1024 |
+| `hidden_dim` | 1024 |
+| Optimizer | AdamW (Loshchilov & Hutter, 2019) |
+| Scheduler | StepLR (gamma=0.1, step=10) |
+
+Pada Tabel 3.11, *Learning Rate* ditetapkan pada 1e-3 yang lebih besar dibandingkan pelatihan VA Regressor (2e-5) karena lapisan-lapisan ITIN diinisialisasi secara acak dan perlu konvergensi lebih cepat, sementara bobot BERT pada modul teks tetap dibekukan (*frozen*) sehingga tidak memerlukan learning rate kecil untuk fine-tuning. *Batch Size* sebesar 16 dipilih dengan pertimbangan kapasitas memori GPU yang tersedia. Jumlah *Epochs* sebesar 10 memberikan cukup iterasi bagi model multimodal yang lebih kompleks untuk belajar merepresentasikan interaksi lintas tiga modalitas secara optimal. *Weight Decay* sebesar 1e-5 dan *Dropout* sebesar 0.1 diterapkan secara bersamaan sebagai mekanisme regularisasi ganda untuk mencegah overfitting pada data latih KIDO yang berjumlah terbatas. Parameter `img_dim` sebesar 2048 sesuai dengan dimensi output ResNet50 per region sebelum proyeksi, `embed_size` sebesar 1024 menentukan dimensi ruang embedding bersama yang digunakan di seluruh modul fusi, dan `hidden_dim` sebesar 1024 merupakan dimensi hidden state BiGRU yang konsisten dengan `embed_size` agar operasi alignment dapat dilakukan tanpa mismatch dimensi. *Optimizer* AdamW (Loshchilov & Hutter, 2019) dipilih karena penanganan weight decay yang lebih tepat dibandingkan Adam standar. *Scheduler* StepLR dengan `gamma=0.1` dan `step=10` akan menurunkan learning rate sebesar 10 kali lipat setelah setiap 10 epoch, memastikan model dapat melakukan penyesuaian halus pada akhir pelatihan setelah konvergensi awal tercapai. Checkpoint dengan akurasi validasi tertinggi disimpan sebagai model terbaik yang akan digunakan pada Tahap 4.
+
+---
+
+## 3.6 Tahap 4: Evaluasi dan Deployment
+
+### 3.6.1 Pengujian Model
+
+Pengujian dilakukan menggunakan himpunan data uji (15% dari dataset KIDO) yang tidak pernah terlihat selama pelatihan. Evaluasi performa model secara kuantitatif menggunakan rangkaian metrik sebagaimana dirangkum pada Tabel 3.12.
+
+**Tabel 3.12 Metrik Evaluasi**
+
+| Metrik | Target Komponen | Keterangan |
+|--------|----------------|------------|
+| Akurasi | Classifier ITIN | Proporsi prediksi benar terhadap seluruh sampel |
+| Presisi | Classifier ITIN | Ketepatan prediksi kelas positif |
+| Recall | Classifier ITIN | Kemampuan mendeteksi seluruh sampel kelas positif |
+| F1-Score | Classifier ITIN | Harmonik mean presisi dan recall |
+| CCC | VA Regressor | Keselarasan distribusi prediksi VA dengan ground truth |
+| MSE | VA Regressor | Rata-rata kuadrat error prediksi VA |
+| ECE | Classifier ITIN | Kalibrasi kepercayaan probabilitas keluaran model |
+
+Untuk memvalidasi kontribusi setiap komponen modifikasi secara independen, pengujian dilakukan melalui **ablation study** dengan enam skenario yang disajikan pada Tabel 3.13.
+
+**Tabel 3.13 Skenario Ablation Study**
+
+| # | Skenario | Deskripsi | Tujuan |
+|---|----------|-----------|--------|
+| 1 | **Baseline** | ITIN klasik, single-stage attention, tanpa VA | Patokan performa awal |
+| 2 | **+ VA Features** | ITIN standar + integrasi fitur VA (64-d) | Validasi kontribusi fitur VA |
+| 3 | **+ Two-Stage Attention** | ITIN dengan dua tahap cross-attention, tanpa VA | Mengukur kontribusi refined alignment |
+| 4 | **+ Dual Branch** | ITIN dengan logit-level fusion, tanpa VA | Mengukur kontribusi late fusion |
+| 5 | **+ Residual + SummaryAttn** | Tambahan komponen stabilitas training, tanpa VA | Mengukur kontribusi komponen training |
+| 6 | **Full Model** | Semua komponen aktif (Skenario 2+3+4+5) | Validasi performa sistem utuh |
+
+Perbandingan antara Skenario 1 (Baseline) dan Skenario 6 (Full Model) digunakan untuk mengukur peningkatan performa keseluruhan, sementara Skenario 2–5 memungkinkan identifikasi komponen mana yang paling berkontribusi terhadap peningkatan tersebut.
+
+### 3.6.2 Analisis Hasil
+
+Analisis hasil dilakukan secara kuantitatif dan kualitatif. Secara kuantitatif, hasil metrik dari setiap skenario pada Tabel 3.12 dibandingkan untuk menentukan apakah integrasi VA dan modifikasi arsitektur memberikan peningkatan yang signifikan. Secara kualitatif, sistem menghasilkan beberapa visualisasi analitik sebagai berikut:
+
+1. **Confusion Matrix** — Distribusi prediksi vs ground truth per kelas emosi
+2. **ROC Curve** — Kurva karakteristik operasi penerima untuk evaluasi diskriminabilitas
+3. **Precision-Recall Curve** — Trade-off presisi dan recall pada berbagai threshold
+4. **Training Curves** — Grafik loss dan akurasi pada set latih dan validasi per epoch
+5. **Calibration Curve** — *Reliability diagram* untuk memverifikasi kalibrasi probabilitas (Guo et al., 2017)
+6. **VA Scatter Plot** — Distribusi nilai Valence-Arousal per kelas emosi pada data uji
+7. **Error Gallery** — Galeri sampel yang salah diklasifikasi untuk analisis penyebab kesalahan
+
+Hasil analisis secara keseluruhan kemudian disintesis menjadi kesimpulan mengenai efektivitas pendekatan yang diusulkan, yang disajikan pada Bab 4 dan Bab 5.
+
+### 3.6.3 Deployment Web API
+
+Sebagai luaran tambahan, sistem dikemas ke dalam antarmuka web berbasis **FastAPI** agar dapat digunakan secara interaktif oleh praktisi pendidikan maupun kesehatan mental anak. Arsitektur deployment diilustrasikan pada Gambar 3.9.
 
 ```mermaid
 flowchart LR
     subgraph Client ["Client (Browser)"]
-        UI["Antarmuka Web<br/>(HTML/JS)"]
+        UI["Antarmuka Web\n(HTML/JS)"]
     end
     
     subgraph Server ["FastAPI Server"]
         ROUTER["API Router"]
-        PREDICT["Endpoint /predict<br/>(ITIN Inference)"]
+        PREDICT["Endpoint /predict\n(ITIN Inference)"]
         RENDER["Jinja2 Templates"]
     end
     
-    UI -- "HTTP POST<br/>(Image + Text)" --> ROUTER
+    UI -- "HTTP POST\n(Image + Text)" --> ROUTER
     ROUTER --> PREDICT
-    PREDICT -- "JSON Response<br/>(Emosi, VA, Probabilitas)" --> RENDER
+    PREDICT -- "JSON Response\n(Emosi, VA, Probabilitas)" --> RENDER
     RENDER -- "Rendered View" --> UI
 ```
 
-**[Gambar 3.8 Arsitektur Sistem Antarmuka Web]**
+**[Gambar 3.9 Arsitektur Sistem Antarmuka Web]**
 
-Proses interaksi diawali dari sisi antarmuka klien (peramban) dengan mengunggah gambar coretan beserta narasi tekstual pendukung dalam protokol unggah *HTTP POST*. Layanan FastAPI melalui representasi *endpoint* `/predict` mendestrukturisasi paket objek multimodal tersebut, lantas mendelegasikannya ke antrean pipeline model ITIN, yang mencakup eksekusi *Feature Extraction* (kombinasi fitur visual dan luaran regresi teks afeksi VA), integrasi melalui *Cross-Modal Fusion*, hingga tahap diskriminasi label via *Classifier*. Hasil kalkulasi akhir (prediksi emosi diskret, proporsi probabilitas inferensi komprehensif, serta nilai afektif kuantitatif Valence-Arousal) yang terbungkus pada struktur JSON diproyeksikan dan di-*render* secara simultan dalam susunan dinamis templat antarmuka Jinja2. Hal tersebut bertujuan memposisikan presentasi akhir independen terhadap antarmuka luaran kustom modern (Shen dkk., 2021).
+Kedua model (*ITIN Best Checkpoint* dan *VA Regressor*) dimuat ke memori saat server diinisialisasi menggunakan pendekatan *caching* pra-operasional, sehingga latensi inferensi per request tetap minimal. Sistem menerima unggahan gambar coretan dan teks refleksi melalui protokol *HTTP POST*, lalu mengembalikan prediksi kelas emosi, skor probabilitas, dan nilai Valence-Arousal dalam format JSON yang dirender menjadi tampilan HTML melalui templat Jinja2.
 
 ---
 
-## 3.5 Implementasi
+## 3.7 Lingkungan Pengembangan
 
-### 3.5.1 Lingkungan Pengembangan
+Seluruh tahapan penelitian diimplementasikan menggunakan spesifikasi perangkat keras dan perangkat lunak sebagai berikut.
 
-Penelitian ini diimplementasikan menggunakan spesifikasi perangkat keras dan perangkat lunak sebagai berikut:
-
-#### A. Spesifikasi Perangkat Keras
-
-**Tabel 3.6 Spesifikasi Perangkat Keras**
+**Tabel 3.14 Spesifikasi Perangkat Keras**
 
 | Komponen | Spesifikasi |
 |----------|-------------|
@@ -370,13 +748,7 @@ Penelitian ini diimplementasikan menggunakan spesifikasi perangkat keras dan per
 | **Storage** | Intel SSD NVMe 512 GB (SSDPEKNU512GZ) |
 | **GPU** | NVIDIA GeForce RTX 3050 Laptop GPU |
 
-Kapasitas perangkat keras yang didefinisikan pada Tabel 3.6 menjustifikasi bahwa tahapan simulasi eksperimental berlangsung kondusif pada komputasi lokal *mid-tier* yang ditunjang koprocessing akselerator paralel (*consumer-grade desktop GPU*). Arsitektur peranti keras independen ini melegitimasi kalkulabilitas fungsi latih terdistribusi pada durasi deterministik yang toleran bagi skala proyek riset setara strata 1 tugas akhir (*undergraduate thesis limits*).
-
-Informasi infrastruktur spasial meniscayakan portabilitas komputasi bahwa rancang bangun metode komposit eksponensial di proposal ini mengusung kemampuan reproduksi verifikabilitas mandiri. Paradigma transparan perangkat ini krusial demi perluasan skalabilitas adaptasi skema yang diuraikan oleh pengkaji substitusi fungsional berikutnya.
-
-#### B. Spesifikasi Perangkat Lunak
-
-**Tabel 3.7 Spesifikasi Perangkat Lunak**
+**Tabel 3.15 Spesifikasi Perangkat Lunak**
 
 | Komponen | Spesifikasi |
 |----------|-------------|
@@ -385,238 +757,18 @@ Informasi infrastruktur spasial meniscayakan portabilitas komputasi bahwa rancan
 | **Framework Deep Learning** | PyTorch (Paszke et al., 2019) |
 | **Library NLP** | Hugging Face Transformers (Wolf et al., 2020) |
 | **Computer Vision** | OpenCV, torchvision |
+| **Web Framework** | FastAPI, Jinja2 |
 | **IDE** | Visual Studio Code |
 
-Sementara itu, tabel perangkat lunak menegaskan bahwa seluruh alur kerja dibangun menggunakan ekosistem yang umum dipakai pada riset modern. Pemilihan pustaka dilakukan agar implementasi, reproduksibilitas eksperimen, serta pemeliharaan kode tetap terjaga dengan baik.
-
-Kesesuaian antar komponen perangkat lunak juga mendukung proses integrasi lintas modul, mulai dari praproses data, pelatihan model, hingga evaluasi hasil. Dengan ekosistem yang standar, risiko ketidakcocokan dapat ditekan dan alur pengembangan menjadi lebih stabil.
-
-### 3.5.2 Tahapan Implementasi
-
-#### Tahap 1: Pelatihan VA Regressor
-
-```mermaid
-flowchart LR
-    A["Load EmoBank Dataset"] --> B["Preprocessing"]
-    B --> C["Train/Val Split"]
-    C --> D["Training Loop"]
-    D --> E["Evaluate CCC/MSE"]
-    E --> F["Save Best Model"]
-```
-
-**[Gambar 3.9 Alur Pelatihan VA Regressor]**
-
-Rangkaian pada Gambar 3.9 menegaskan bahwa proses pelatihan VA Regressor mencakup siklus validasi berkala, bukan sekadar proses fitting. Pemisahan data ke himpunan latih dan validasi dilakukan agar kemampuan generalisasi model dapat dipantau secara objektif selama optimasi. Pendekatan ini penting untuk mengurangi risiko overfitting pada model regresi afektif.
-
-Penilaian performa menggunakan CCC dan MSE memberikan dua perspektif sekaligus, yaitu ketepatan numerik dan kesesuaian pola prediksi terhadap target. Checkpoint terbaik dari tahap ini kemudian digunakan pada proses ekstraksi fitur VA untuk dataset utama. Alur kerja tersebut dirangkum secara sistematis pada Gambar 3.9.
-
-Rumusan hiperparameter (*hyperparameters definition*) dalam perulangan latih model estimasi regresi komponen semantik prediktif terinci pada Tabel 3.8:
-
-**Tabel 3.8 Hyperparameter VA Regressor**
-
-| Parameter | Nilai |
-|-----------|-------|
-| Base Model | RoBERTa-base (Liu et al., 2019) |
-| Learning Rate | 2e-5 |
-| Batch Size | 16 |
-| Epochs | 5 |
-| Loss Function | CCC + MSE (Lin, 1989) |
-| Max Sequence Length | 128 |
-
-Konfigurasi pada tabel hyperparameter VA Regressor disusun untuk menjaga kestabilan pembelajaran pada tugas regresi teks. Kombinasi loss CCC+MSE digunakan agar model tidak hanya menekan error absolut, tetapi juga menjaga kesesuaian pola prediksi terhadap distribusi target.
-
-Nilai learning rate, batch size, dan panjang sekuens dipilih dengan mempertimbangkan keterbatasan memori GPU sekaligus kebutuhan representasi konteks kalimat. Komposisi parameter tersebut bertujuan menghasilkan model VA yang cukup akurat namun tetap efisien untuk dipakai pada alur utama penelitian.
-
-#### Tahap 2: Ekstraksi Fitur
-
-Proses ekstraksi fitur dilakukan untuk setiap sampel dalam dataset:
-
-1. **Ekstraksi Region Features**: Menggunakan ink-based detection + ResNet50 (He et al., 2016)
-2. **Ekstraksi VA Features**: Menggunakan VA Regressor yang telah dilatih
-
-Output disimpan dalam format NPZ untuk efisiensi loading.
-
-#### Tahap 3: Pelatihan ITIN Classifier
-
-```mermaid
-flowchart LR
-    A["Load Multimodal Dataset"] --> B["Initialize ITIN Model"]
-    B --> C["Training Loop<br/>(CrossEntropy Loss)"]
-    C --> D["Evaluate Accuracy"]
-    D --> E["Save Best Checkpoint"]
-    E --> F["Generate Evaluation Outputs"]
-```
-
-**[Gambar 3.10 Alur Pelatihan ITIN Classifier]**
-
-Tahap 3 berfokus pada pelatihan model ITIN secara multimodal, dimulai dari inisialisasi arsitektur hingga optimasi parameter berbasis objektif klasifikasi. Pada fase ini, fitur visual, fitur teks, dan fitur VA diproses secara terpadu agar model mempelajari relasi komplementer antar modalitas. Proses tersebut merupakan inti eksperimen utama dalam penelitian ini.
-
-Selain pemantauan akurasi validasi, eksperimen juga menghasilkan checkpoint terbaik dan artefak evaluasi yang digunakan untuk analisis pada bab hasil. Artefak tersebut memungkinkan penelusuran performa model dari sisi metrik maupun perilaku prediksi. Rangkaian kerja ini divisualisasikan pada Gambar 3.10.
-
-Ketetapan nilai hiper-arsitektural algoritme hibrida ITIN berstandar eksekusi adaptasi terdistribusi diformulasikan bersesuaian dengan Tabel 3.9:
-
-**Tabel 3.9 Hyperparameter ITIN**
-
-| Parameter | Nilai |
-|-----------|-------|
-| Learning Rate | 1e-3 |
-| Batch Size | 16 |
-| Epochs | 10 |
-| Weight Decay | 1e-5 |
-| Dropout | 0.1 |
-| img_dim | 2048 |
-| embed_size | 1024 |
-| hidden_dim | 1024 |
-| Optimizer | AdamW (Loshchilov & Hutter, 2019) |
-| Scheduler | StepLR (gamma=0.1, step=10) |
-
-Tabel hyperparameter ITIN menunjukkan bahwa rancangan pelatihan diarahkan pada keseimbangan antara kapasitas representasi dan stabilitas optimasi. Nilai `img_dim`, `embed_size`, dan `hidden_dim` memastikan ruang fitur cukup kaya untuk menangkap interaksi multimodal, sementara AdamW dan StepLR membantu menjaga konvergensi selama pelatihan.
-
-Selain itu, kombinasi dropout dan weight decay diterapkan untuk mengurangi risiko overfitting pada jumlah data yang terbatas. Dengan pengaturan tersebut, model diharapkan mempertahankan performa yang konsisten ketika diuji pada data yang tidak terlihat selama pelatihan.
-
-#### Tahap 4: Deployment dan Integrasi Web
-
-```mermaid
-flowchart LR
-    A["Load Checkpoints<br/>(ITIN & VA)"] --> B["Inisialisasi Server<br/>(FastAPI)"]
-    B --> C["Menunggu Request<br/>(CORS Enabled)"]
-    C --> D["Eksekusi Prediksi Multimodal"]
-    D --> E["Render Output HTML"]
-```
-
-**[Gambar 3.11 Alur Deployment FastAPI]**
-
-Tahap komputasional operasional sistem difokuskan pada pengemasan fungsionalitas logika ke dalam rekayasa *web API* (*Application Programming Interface*) reponsif. Dua model bobot terpelajar pre-trained (*ITIN Best Checkpoint* dan *VA Regressor*) dimuat (di-*load*) dan diamankan sementara di memori grafis atau CPU utama sesaat sesudah penginisialisasian *server* ASGI *Uvicorn* (pada *event lifespan startup*). Pendekatan *caching* pra-operasional ini menghilangkan latensi instansiasi model repetitif untuk setiap kedatangan serbuan inferensi (*HTTP POST request*), sehingga fungsionalitas interaktivitas antarmuka dari peramban menjamin kepastian kinerja responsivitas secara konstan.
+Pemilihan ekosistem perangkat lunak dilakukan agar implementasi, reproduksibilitas eksperimen, serta pemeliharaan kode tetap terjaga. Kesesuaian antar komponen mendukung proses integrasi lintas modul mulai dari praproses data, pelatihan model, hingga deployment sistem web.
 
 ---
 
-## 3.6 Evaluasi
+## 3.8 Ringkasan
 
-### 3.6.1 Metrik Evaluasi
+Bab ini telah menguraikan metodologi penelitian yang disusun mengikuti alur empat tahapan utama. Tahap 1 (Persiapan) mencakup studi literatur pada tiga klaster domain, pengumpulan dataset KIDO dan EmoBank, serta analisis kebutuhan yang memetakan tiga tantangan teknis utama beserta solusinya. Tahap 2 (Pengembangan Model VA) mencakup preprocessing EmoBank, perancangan dan pelatihan VA Regressor berbasis RoBERTa, evaluasi menggunakan CCC dan MSE, serta ekstraksi fitur VA untuk seluruh data KIDO. Tahap 3 (Pengembangan Sistem ITIN) merupakan inti penelitian yang mencakup preprocessing gambar dan teks KIDO, perancangan arsitektur ITIN modifikasi dengan delapan perbedaan terhadap ITIN referensi, dan pelatihan model multimodal. Tahap 4 (Evaluasi dan Deployment) mencakup pengujian dengan enam skenario ablation study, analisis hasil secara kuantitatif dan kualitatif, serta deployment sistem sebagai antarmuka web FastAPI.
 
-Evaluasi performa model secara kuantitatif memanfaatkan rangkaian metrik pengujian yang telah dibahas mendalam pada landasan teori di BAB 2. Pengukuran kinerja fungsional komponen regresi afektif akan bersandar pada *Mean Squared Error* (MSE) dan koefisien keselarasan distribusional *Concordance Correlation Coefficient* (CCC), sedangkan unjuk kerja utama dari algoritme klasifikasi dikuantifikasi melalui Akurasi, Presisi, *Recall*, serta F1-Score. Terakhir, tingkat keandalan dan keyakinan dari probabilitas prediksi sentimen diverifikasi akurasi ekuilibriumnya menggunakan parameter *Expected Calibration Error* (ECE).
-
-### 3.6.2 Visualisasi Evaluasi
-
-Sistem menghasilkan beberapa visualisasi untuk analisis:
-
-1. **Confusion Matrix** - Distribusi prediksi vs ground truth
-2. **ROC Curve** - Kurva karakteristik operasi penerima
-3. **Precision-Recall Curve** - Trade-off precision dan recall
-4. **Training Curves** - Grafik loss dan akurasi training
-5. **Calibration Curve** - Reliability diagram (Guo et al., 2017)
-6. **VA Scatter Plot** - Distribusi VA per kelas emosi
-7. **Error Gallery** - Galeri sampel yang salah diklasifikasi
-
-### 3.6.3 Skenario Pengujian
-
-Pengujian dilakukan dengan beberapa skenario untuk memvalidasi kontribusi penelitian:
-
-**Tabel 3.10 Skenario Pengujian**
-
-| Skenario | Deskripsi | Tujuan |
-|----------|-----------|--------|
-| **Baseline** | Konstruk tunggal interaksi ITIN klasik minus pelibatan referensi skor regresi afektif fungsional (tanpa VA) | Menghasilkan korpus patokan deviasi (*benchmarking standard*) |
-| **ITIN + VA** | ITIN dengan integrasi VA | Validasi kontribusi VA |
-| **Ablation Study** | Variasi bobot branch | Analisis sensitivitas |
-
-Skenario pada tabel dirancang untuk menjawab pertanyaan inti penelitian secara langsung. Perbandingan baseline dan ITIN+VA digunakan untuk mengukur kontribusi fitur afektif, sedangkan ablation study dipakai untuk menguji sensitivitas model terhadap konfigurasi bobot cabang. Dengan demikian, evaluasi tidak hanya melaporkan angka performa, tetapi juga menjelaskan penyebab perubahan performa.
-
-Struktur skenario seperti ini membuat proses validasi lebih sistematis karena setiap eksperimen memiliki tujuan analitis yang jelas. Hasil dari ketiga skenario kemudian dibandingkan secara konsisten untuk menilai apakah integrasi VA benar-benar memberikan peningkatan yang signifikan.
-
----
-
-## 3.7 Diagram Alur Data
-
-Berikut adalah diagram alur data lengkap dari input hingga output:
-
-```mermaid
-flowchart TB
-    subgraph DataPreparation ["Persiapan Data"]
-        RAW_IMG["Gambar Mentah"] --> PREPROCESS_IMG["Preprocessing<br/>(Resize, Normalize)"]
-        RAW_TXT["Teks Mentah"] --> PREPROCESS_TXT["Tokenization"]
-        
-        PREPROCESS_IMG --> REGION_FEAT["Ekstraksi Region Features<br/>(ink-based + ResNet50)"]
-        PREPROCESS_TXT --> TEXT_FEAT["BERT Encoding"]
-        PREPROCESS_TXT --> VA_FEAT["VA Regression<br/>(RoBERTa)"]
-        
-        REGION_FEAT --> NPZ["Simpan .npz"]
-        VA_FEAT --> CSV["Simpan .csv"]
-    end
-    
-    subgraph Training ["Training Phase"]
-        NPZ --> LOADER["DataLoader"]
-        CSV --> LOADER
-        TEXT_FEAT --> LOADER
-        
-        LOADER --> MODEL["ITIN Model"]
-        MODEL --> LOSS["CrossEntropy Loss"]
-        LOSS --> OPTIM["AdamW Optimizer"]
-        OPTIM --> MODEL
-    end
-    
-    subgraph Inference ["Inference Phase"]
-        NEW_IMG["Gambar Baru"] --> PIPE["Pipeline"]
-        NEW_TXT["Teks Baru"] --> PIPE
-        PIPE --> TRAINED["Trained ITIN"]
-        TRAINED --> PRED["Prediksi Emosi"]
-        TRAINED --> CONF["Confidence Score"]
-    end
-```
-
-**[Gambar 3.12 Diagram Alur Data]**
-
-Alur data sistem dibagi menjadi tiga fase, yaitu persiapan, pelatihan, dan inferensi, sehingga setiap transformasi dapat ditelusuri secara eksplisit. Pada fase persiapan, data mentah gambar dan teks diubah menjadi artefak terstruktur seperti fitur region (`.npz`) dan fitur VA (`.csv`). Skema ini meningkatkan efisiensi komputasi karena proses ekstraksi fitur yang mahal tidak perlu diulang pada setiap epoch.
-
-Pada fase pelatihan, seluruh artefak dimuat melalui DataLoader untuk optimasi model multimodal. Fase inferensi mengikuti alur serupa tanpa pembaruan bobot, dengan keluaran berupa label emosi dan tingkat keyakinan prediksi yang juga diintegrasikan secara sinkron untuk divisualisasikan bersama *Web API/UI*. Keterhubungan antar fase tersebut diperlihatkan pada Gambar 3.12.
-
----
-
-## 3.8 Kerangka Kerja Penelitian
-
-Secara ringkas, kerangka kerja penelitian ini dapat diilustrasikan sebagai berikut:
-
-```mermaid
-flowchart TB
-    subgraph Problem ["Permasalahan"]
-        P1["Klasifikasi emosi berbasis<br/>gambar coretan anak"]
-        P2["Keterbatasan pendekatan<br/>label-only"]
-    end
-    
-    subgraph Solution ["Solusi"]
-        S1["Arsitektur ITIN Multimodal<br/>(Shen et al., 2021)"]
-        S2["Integrasi Fitur VA<br/>(Russell, 1980)"]
-        S3["Cross-Modal Attention<br/>(Vaswani et al., 2017)"]
-    end
-    
-    subgraph Contribution ["Kontribusi"]
-        C1["Peningkatan akurasi<br/>klasifikasi emosi"]
-        C2["Representasi emosi<br/>lebih kaya"]
-    end
-    
-    Problem --> Solution
-    Solution --> Contribution
-```
-
-**[Gambar 3.13 Kerangka Kerja Penelitian]**
-
-Kerangka kerja penelitian menyusun keterhubungan logis antara masalah penelitian, pendekatan solusi, dan target kontribusi. Masalah utama yang diangkat adalah keterbatasan pendekatan label-only dalam menangkap nuansa emosi pada coretan anak. Oleh karena itu, solusi diarahkan pada integrasi ITIN multimodal dengan fitur VA untuk memperkaya kualitas representasi emosi.
-
-Kontribusi yang ditargetkan mencakup peningkatan akurasi klasifikasi serta penguatan representasi afektif untuk analisis emosi anak. Struktur ini menjaga konsistensi argumentasi antara latar belakang, metodologi, dan luaran penelitian. Relasi problem-solution-contribution tersebut ditampilkan pada Gambar 3.13.
-
----
-
-## 3.9 Ringkasan
-
-Bab ini telah menguraikan metodologi penelitian yang digunakan dalam pengembangan sistem klasifikasi emosi berbasis gambar coretan anak dengan integrasi fitur Valence-Arousal. Metodologi ini mencakup:
-
-1. **Pengumpulan dan persiapan dataset** - Dataset KIDO (Çiftçi et al., 2021) dan EmoBank (Buechel & Hahn, 2017)
-2. **Pengembangan model VA Regressor** - Berbasis RoBERTa (Liu et al., 2019) untuk ekstraksi fitur afektif
-3. **Pengembangan arsitektur ITIN modifikasi** - Dengan integrasi VA ke dalam dual-branch classifier (Shen et al., 2021)
-4. **Evaluasi komprehensif** - Menggunakan metrik klasifikasi, regresi, dan kalibrasi
-5. **Deployment Web API** - Merancang *endpoint* aksesibilitas inferensi *real-time* berbasis FastAPI dan representasi visual HTML melalui *template engine* Jinja2.
-
-Kebaruan utama penelitian ini terletak pada **integrasi fitur Valence-Arousal** ke dalam arsitektur multimodal, yang melengkapi pendekatan label-only dengan dimensi afektif kontinu (Russell, 1980), serta penyajian teknologinya yang diformulasikan ke dalam wujud web API reaktif bertaraf siap-pakai.
+Kebaruan utama penelitian ini terletak pada **integrasi fitur Valence-Arousal** ke dalam arsitektur multimodal sebagai novelty utama, yang melengkapi pendekatan label-only dengan dimensi afektif kontinu (Russell, 1980), serta didukung oleh modifikasi arsitektur two-stage cross-attention, dual-branch classifier dengan late fusion, dan evaluasi komprehensif menggunakan metrik Akurasi, F1, CCC, dan ECE.
 
 ---
 
@@ -640,17 +792,17 @@ Liu, Y., Ott, M., Goyal, N., Du, J., Joshi, M., Chen, D., ... & Stoyanov, V. (20
 
 Loshchilov, I., & Hutter, F. (2019). Decoupled weight decay regularization. *Proceedings of the International Conference on Learning Representations*. https://openreview.net/forum?id=Bkg6RiCqY7
 
-Paszke, A., Gross, S., Massa, F., Lerer, A., Bradbury, J., Chanan, G., ... & Chintala, S. (2019). PyTorch: An imperative style, high-performance deep learning library. *Advances in Neural Information Processing Systems*, *32*, 8026-8037. https://papers.nips.cc/paper/9015-pytorch-an-imperative-style-high-performance-deep-learning-library
+Mendes, G. A., & Martins, B. (2023). Quantifying valence and arousal in text with multilingual pre-trained transformers. In J. Kamps et al. (Eds.), *Advances in Information Retrieval (ECIR 2023)* (Lecture Notes in Computer Science, Vol. 13980). Springer. https://doi.org/10.1007/978-3-031-28244-7_6
+
+Paszke, A., Gross, S., Massa, F., Lerer, A., Bradbury, J., Chanan, G., ... & Chintala, S. (2019). PyTorch: An imperative style, high-performance deep learning library. *Advances in Neural Information Processing Systems*, *32*, 8026-8037.
 
 Russell, J. A. (1980). A circumplex model of affect. *Journal of Personality and Social Psychology*, *39*(6), 1161-1178. https://doi.org/10.1037/h0077714
 
-Shen, X., Liu, W., Luo, Y., & Chen, Y. (2021). ITIN: Image-text interaction network for multimodal representation. *Proceedings of the 29th ACM International Conference on Multimedia*, 4321-4329. https://doi.org/10.1145/3474085.3475419
-
-Sokolova, M., & Lapalme, G. (2009). A systematic analysis of performance measures for classification tasks. *Information Processing & Management*, *45*(4), 427-437. https://doi.org/10.1016/j.ipm.2009.03.002
-
-Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., ... & Polosukhin, I. (2017). Attention is all you need. *Advances in Neural Information Processing Systems*, *30*, 5998-6008. https://papers.nips.cc/paper/7181-attention-is-all-you-need
+Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., ... & Polosukhin, I. (2017). Attention is all you need. *Advances in Neural Information Processing Systems*, *30*, 5998-6008.
 
 Wolf, T., Debut, L., Sanh, V., Chaumond, J., Delangue, C., Moi, A., ... & Rush, A. M. (2020). Transformers: State-of-the-art natural language processing. *Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing: System Demonstrations*, 38-45. https://doi.org/10.18653/v1/2020.emnlp-demos.6
+
+Zhu, T., Li, L., Yang, J., Zhao, S., Liu, H., & Qian, J. (2022). Multimodal Sentiment Analysis With Image-Text Interaction Network. *IEEE Transactions on Multimedia*, *25*, 3375–3387. https://doi.org/10.1109/TMM.2022.3160060
 
 ---
 

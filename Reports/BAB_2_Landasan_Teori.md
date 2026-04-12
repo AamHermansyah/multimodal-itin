@@ -194,7 +194,7 @@ Emosi merupakan respons kompleks yang melibatkan komponen fisiologis, kognitif, 
 
 Dalam konteks *affective computing*, terdapat dua pendekatan utama untuk merepresentasikan emosi secara komputasional. Pendekatan pertama adalah model kategoris (*discrete*), yang mengelompokkan emosi ke dalam kategori-kategori diskret seperti *happy*, *sad*, *angry*, *fear*, *surprise*, dan *disgust* sebagaimana diusulkan oleh Ekman (1992). Model ini memiliki keunggulan dalam kesederhanaan interpretasi dan kemudahan anotasi, namun tidak mampu menangkap gradasi atau nuansa emosi yang berada di antara dua kategori, serta mengabaikan fakta bahwa emosi manusia bersifat spektrum kontinu.
 
-Pendekatan kedua adalah model dimensional (*continuous*), yang merepresentasikan emosi dalam ruang kontinu dengan dimensi-dimensi tertentu. Model dimensional yang paling berpengaruh adalah Circumplex Model of Affect yang diusulkan oleh Russell (1980), yang menempatkan emosi pada dua sumbu utama yaitu Valence (positif–negatif) dan Arousal (aktif–tenang). Keunggulan model dimensional terletak pada kemampuannya menangkap variasi emosi yang lebih halus dan transisi antar kondisi emosional secara kontinu. Penelitian ini mengadopsi kedua pendekatan secara komplementer, di mana klasifikasi utama menggunakan label diskret (Happiness dan Sadness) namun diperkaya dengan fitur dimensional Valence-Arousal untuk memberikan representasi emosi yang lebih kaya dan informatif.
+Pendekatan kedua adalah model dimensional (*continuous*), yang merepresentasikan emosi dalam ruang kontinu dengan dimensi-dimensi tertentu. Model dimensional yang paling berpengaruh adalah Circumplex Model of Affect yang diusulkan oleh Russell (1980), yang menempatkan emosi pada dua sumbu utama yaitu Valence (positif–negatif) dan Arousal (aktif–tenang). Keunggulan utama pendekatan ini terletak pada kemampuannya dalam menangkap variasi emosional yang halus karena setiap kata emosi dianggap mewakili rentang perasaan yang dapat saling tumpang tindih tanpa batas pemisah yang kaku. Penelitian ini mengadopsi kedua pendekatan secara komplementer, di mana klasifikasi utama menggunakan label diskret (Happiness dan Sadness) namun diperkaya dengan fitur dimensional Valence-Arousal untuk memberikan representasi emosi yang lebih kaya dan informatif.
 
 #### B. Circumplex Model of Affect
 
@@ -349,8 +349,13 @@ Tahapan utama dalam pendekatan ini secara teoretis meliputi:
 2. **Operasi Morfologi (Dilasi dan Erosi):** Penggunaan struktur elemen metematis untuk menyambungkan garis-garis tinta yang terputus (*dilation*) atau menghilangkan derau kecil (*erosion*). Hal ini penting untuk membentuk klaster goresan utama menjadi satu entitas.
 3. **Ekstraksi Kontur (Contour Finder):** Algoritma topologis yang melacak batas piksel tinta dan latar belakang untuk menemukan kurva tertutup berkelanjutan.
 4. **Pembentukan Bounding Box:** Membuat kotak pembatas terkecil (koordinat x, y, lebar, dan tinggi) yang membungkus setiap kontur signifikan. Setiap bagian gambar dalam *bounding box* ini di-*crop* dan dijadikan masukan spasial yang bersifat *fine-grained* untuk fitur jaringan CNN (Anderson et al., 2018).
+Setelah keempat tahap di atas dijalankan dan seluruh bounding box terbentuk, tahap selanjutnya adalah memberikan skor kuantitatif pada setiap region kandidat untuk menentukan prioritasnya. Region yang terlalu kecil terlebih dahulu difilter berdasarkan ambang batas area minimum, kemudian region yang tersisa diberi skor menggunakan formula kombinasi berbobot sebagai berikut:
 
-Pendekatan ini menjamin model hanya berfokus pada representasi visual yang memuat tarikan *ink* aktual, sehingga fitur region yang disalurkan ke dalam mekanisme *cross-modal attention* bernilai jauh lebih padat makna dan objektif secara representasi emosional.
+$$S_r = \alpha \cdot R_{ink} + (1 - \alpha) \cdot \min(1.0,\ R_{area} \times \beta) \tag{11}$$
+
+Di mana $S_r$ adalah skor akhir region, $R_{ink}$ adalah *ink ratio* yaitu rasio jumlah piksel tinta terhadap total piksel dalam bounding box yang merepresentasikan kepadatan goresan tinta, dan $R_{area}$ adalah *relative area* yaitu rasio luas bounding box terhadap luas keseluruhan gambar yang merepresentasikan proporsi ukuran region. Parameter $\alpha$ (default 0.7) adalah bobot untuk komponen ink ratio yang memberikan prioritas lebih besar pada kepadatan goresan, sedangkan $\beta$ (default 5.0) adalah faktor penskalaan yang berfungsi menormalisasi nilai relative area agar berada pada rentang yang sebanding dengan ink ratio. Fungsi $\min(1.0, \cdot)$ memastikan komponen area tidak melebihi batas atas 1.0.
+
+Pembobotan $\alpha = 0.7$ pada komponen *ink ratio* mencerminkan bahwa kepadatan goresan tinta merupakan indikator utama relevansi suatu region dalam konteks coretan anak, karena area dengan konsentrasi tinta yang tinggi lebih cenderung mengandung elemen visual yang bermakna secara emosional. Komponen *relative area* dengan bobot $(1 - \alpha) = 0.3$ berfungsi sebagai sinyal pelengkap agar region dengan ukuran yang sangat kecil tidak mendominasi seleksi meskipun memiliki kepadatan tinta yang tinggi. Setelah seluruh region mendapatkan skor, dipilih $K$ region dengan skor tertinggi sebagai representasi lokal gambar. Pemilihan jumlah $K$ yang tetap (*fixed-size*) memastikan dimensi tensor bersifat seragam untuk keperluan *batching* pada GPU selama pelatihan. Pendekatan ini menjamin model hanya berfokus pada representasi visual yang memuat tarikan *ink* aktual, sehingga fitur region yang disalurkan ke dalam mekanisme *cross-modal attention* bernilai jauh lebih padat makna dan objektif secara representasi emosional.
 
 ### 2.2.4 Natural Language Processing (NLP)
 
@@ -495,51 +500,78 @@ Tabel 2.9 mengeksplorasi dialektika metodologis atau tarikan limitasi (*trade-of
 
 Dengan mempertimbangkan trade-off tersebut, penelitian ini mengambil arah hibrida melalui alignment dan fusion bertahap sebagaimana dirinci pada BAB III. Pendekatan itu dipilih untuk menjaga interaksi multimodal tetap kuat tanpa mengorbankan stabilitas pelatihan.
 
+#### C. Weighted Logit Fusion
+
+Dalam konteks klasifikasi multimodal berbasis dua cabang (*dual-branch*), salah satu pendekatan *late fusion* pada level keputusan yang umum digunakan adalah *weighted logit fusion*. Teknik ini menggabungkan output *logits* dari masing-masing cabang modalitas dengan bobot tertentu sebelum dikenakan fungsi aktivasi akhir (misalnya *softmax*). Secara formal, *weighted logit fusion* dirumuskan sebagai berikut:
+
+$$\text{logits}_{final} = w_{A} \cdot \text{logits}_A + w_{B} \cdot \text{logits}_B \tag{9}$$
+
+Di mana $\text{logits}_A$ dan $\text{logits}_B$ adalah vektor *logits* dari masing-masing cabang klasifikasi, sedangkan $w_{A}$ dan $w_{B}$ adalah parameter bobot yang menentukan kontribusi relatif setiap cabang terhadap keputusan akhir dengan syarat $w_{A} + w_{B} = 1$. Pendekatan ini memberikan fleksibilitas untuk mengatur prioritas modalitas yang dianggap lebih dominan dalam konteks tugas tertentu. Sebagai contoh, pada tugas klasifikasi emosi yang sangat bergantung pada informasi visual, bobot cabang visual dapat ditetapkan lebih besar dibandingkan cabang tekstual. Keunggulan *weighted logit fusion* dibandingkan dengan *concatenation* sederhana terletak pada kemampuannya untuk mempertahankan ruang keputusan masing-masing cabang secara independen, sehingga noise dari satu modalitas tidak langsung mendominasi keputusan akhir (Gandhi et al., 2022).
+
 ### 2.2.7 Image-Text Interaction Network (ITIN)
 
-**ITIN** (Shen et al., 2021) adalah arsitektur multimodal yang dirancang untuk menangkap interaksi kompleks antara gambar dan teks. Arsitektur ini terdiri dari empat komponen utama yang bekerja secara sekuensial. Komponen pertama adalah *Image Encoder* yang berfungsi mengekstraksi fitur dari region-region gambar menggunakan arsitektur CNN berbasis ResNet (He et al., 2016), sehingga setiap area pada gambar direpresentasikan sebagai vektor fitur visual. Komponen kedua adalah *Text Encoder* yang mengekstraksi fitur dari token-token teks menggunakan kombinasi BERT (Devlin et al., 2019) dan GRU (Cho et al., 2014), menghasilkan representasi semantik yang kontekstual untuk setiap kata dalam kalimat. Komponen ketiga adalah modul *Cross-Modal Attention* yang menyelaraskan fitur antar kedua modalitas dengan menghitung korelasi antara setiap region gambar dan setiap token teks menggunakan mekanisme attention (Bahdanau et al., 2015), memungkinkan model untuk menentukan bagian gambar mana yang paling relevan dengan kata tertentu dan sebaliknya. Komponen keempat adalah mekanisme *Gated Fusion* yang menggabungkan fitur lintas modal menggunakan *adaptive gating* yang terinspirasi dari mekanisme gate pada arsitektur LSTM (Hochreiter & Schmidhuber, 1997), di mana gate yang dipelajari secara otomatis menentukan proporsi informasi dari masing-masing modalitas yang harus dipertahankan atau difilter pada tahap representasi akhir.
+*Image-Text Interaction Network* (ITIN) merupakan arsitektur jaringan saraf dalam berbasis multimodal yang dirancang khusus untuk mengeksplorasi hubungan antara wilayah afektif pada gambar dan kata-kata yang relevan dalam teks. Berbeda dengan metode multimodal konvensional yang hanya menggabungkan fitur global, ITIN berfokus pada penyelarasan (*alignment*) tingkat halus antara fragmen lokal dari kedua modalitas tersebut untuk mengeksplorasi interaksi lintas-modal pada tingkat yang lebih detail (Zhu dkk., 2022). Zhu dkk. (2022) telah mengembangkan kerangka kerja ITIN yang terdiri dari beberapa komponen utama sebagai berikut:
+
+**a. Ekstraksi Fitur Regional dan Tekstual**
+
+ITIN menggunakan Faster R-CNN yang telah dilatih sebelumnya pada dataset Visual Genomes untuk mendeteksi wilayah gambar dan mengekstraksi representasi fiturnya. Pada modalitas teks, setiap kata disematkan menggunakan BERT-Base dan kemudian diproses melalui *Bidirectional Gated Recurrent Unit* (Bi-GRU) untuk merangkum informasi konteks dalam kalimat tersebut.
+
+**b. Cross-Modal Alignment Module**
+
+Modul ini bertujuan untuk menyelaraskan wilayah gambar dan kata-kata dalam kalimat pada ruang penyematan (*embedding space*). Berdasarkan mekanisme *cross-modal attention*, modul ini mengamati kata-kata dalam kalimat terhadap setiap wilayah gambar untuk menemukan informasi tekstual yang paling sesuai untuk setiap wilayah.
+
+**c. Adaptive Cross-Modal Gating Module**
+
+Mengingat tidak semua pasangan wilayah-kata yang dipelajari selaras dengan sempurna, ITIN memperkenalkan gerbang lunak (*soft gate*) untuk mengontrol intensitas fusi fitur secara adaptif. Gerbang ini akan memberikan nilai tinggi untuk memanfaatkan pasangan yang selaras dengan baik, atau nilai rendah untuk menyaring informasi negatif dari pasangan yang tidak selaras. Secara matematis, mekanisme gerbang adaptif ini dirumuskan sebagai:
+
+$$g = \sigma(W_g [F_{img}, F_{txt}] + b_g) \tag{9a}$$
+
+$$\text{Fused} = g \odot F_{img} + (1 - g) \odot F_{txt} \tag{9b}$$
+
+Di mana $g$ mewakili skor probabilitas gerbang dari rentang $[0,1]$ yang dihitung berdasarkan gabungan fitur visual $F_{img}$ dan tekstual $F_{txt}$, serta $\sigma$ adalah fungsi aktivasi *sigmoid*. Nilai $g$ yang mendekati 1 menunjukkan bahwa pasangan wilayah-kata tersebut selaras dengan baik sehingga informasi interaktifnya dipertahankan, sedangkan nilai $g$ yang mendekati 0 menandakan bahwa pasangan tersebut tidak selaras sehingga informasinya disaring (Zhu dkk., 2022).
+
+**d. Integrasi Informasi Konteks**
+
+Selain interaksi lokal, ITIN mengintegrasikan fitur konteks individu dari masing-masing modalitas karena objek atau kata yang sama dapat membangkitkan emosi berbeda dalam konteks yang berbeda. Fitur konteks visual diekstraksi menggunakan ResNet18, sementara fitur konteks tekstual dihasilkan melalui rata-rata representasi kata dalam kalimat.
 
 ```mermaid
 flowchart TB
     subgraph Encoders ["Feature Encoders"]
-        IE["Image Encoder<br/>(CNN)"]
-        TE["Text Encoder<br/>(BERT + GRU)"]
+        IE["Image Encoder\n(Faster R-CNN)"]
+        TE["Text Encoder\n(BERT + BiGRU)"]
     end
     
     subgraph Interaction ["Cross-Modal Interaction"]
-        CMA["Cross-Modal<br/>Attention"]
-        GF["Gated Fusion"]
+        CMA["Cross-Modal\nAlignment Module"]
+        GF["Adaptive Cross-Modal\nGating Module"]
     end
     
+    subgraph Context ["Context Integration"]
+        VC["Visual Context\n(ResNet18)"]
+        TC["Text Context\n(Mean Pooling)"]
+    end
+
     subgraph Classifier ["Classification"]
-        FC["Fully Connected"]
+        MLP["Multilayer Perceptron"]
+        SM["Softmax"]
         OUT["Prediction"]
     end
     
     IE --> CMA
     TE --> CMA
     CMA --> GF
-    GF --> FC
-    FC --> OUT
+    GF --> MLP
+    IE --> VC
+    TE --> TC
+    VC --> MLP
+    TC --> MLP
+    MLP --> SM
+    SM --> OUT
 ```
 
-**[Gambar 2.8 Arsitektur ITIN]**
+**[Gambar 2.8 Kerangka Kerja ITIN (Zhu dkk., 2022)]**
 
-Kunci dari kemampuan ITIN dalam memfilter informasi yang tidak selaras (*noise*) terletak pada penerapan **Adaptive Gating** pada tahap *Gated Fusion*. Berbeda dengan metode iterasi sederhana (seperti penggabungan *concatenation* murni), *adaptive gating* menggunakan fungsi aktuasi non-linier *Sigmoid* ($\sigma$) untuk mempelajari dan menekan (memberi bobot mendekati 0) pada piksel visual atau token teks yang tidak relevan.
-
-Secara matematis, proporsi informasi yang diloloskan oleh gerbang adaptif dirumuskan sebagai:
-
-$$g = \sigma(W_g [F_{img}, F_{txt}] + b_g) \tag{9a}$$
-
-$$\text{Fused} = g \odot F_{img} + (1 - g) \odot F_{txt} \tag{9b}$$
-
-Di mana $g$ mewakili skor probabilitas penerimaan dari rentang $[0,1]$ yang dihitung berdasarkan gabungan fitur visual $F_{img}$ dan tekstual $F_{txt}$. Mekanisme inilah yang memastikan bahwa ketika teks menceritakan sisi bahagia ("happily") namun gambar mencolokkan objek air mata ("crying"), model menggunakan fungsi *gate* untuk mengatur skala representabilitas emosional antar modalitas secara cerdas tanpa dominasi sepihak yang keliru (Zhu dkk., 2022).
-
-Pada penelitian ini, kerangka ITIN dijadikan fondasi dan kemudian disinkronkan dengan kebutuhan domain coretan anak pada BAB III melalui penambahan fitur VA serta mekanisme klasifikasi dua cabang. Keputusan klasifikasi akhir dieksekusi dengan *weighted fusion*:
-
-$$\text{logits} = w_{img} \cdot \text{logits}_A + w_{txt} \cdot \text{logits}_B \tag{9}$$
-
-Di mana $w_{img}$ dan $w_{txt}$ adalah parameter bobot bagi *logits* di masing-masing cabang. Dengan demikian, teori ITIN di BAB II terhubung langsung ke implementasi model penelitian.
+Gambar 2.8 mengilustrasikan kerangka kerja menyeluruh dari arsitektur ITIN yang membagi proses pengolahan data menjadi beberapa tahapan sistematis. Proses dimulai dengan ekstraksi fitur secara simultan, di mana gambar diproses melalui Faster R-CNN dan teks melalui lapisan *Word Embedding* serta BiGRU. Komponen inti berupa *Cross-Modal Alignment Module* dan *Adaptive Cross-Modal Gating Module* bekerja secara berurutan untuk menangkap interaksi antara fragmen lokal dan memutuskan seberapa banyak informasi interaktif yang harus diteruskan melalui nilai gerbang. Secara paralel, jaringan juga mengekstraksi fitur konteks visual dan tekstual global untuk digabungkan dengan fitur penyelarasan lokal. Seluruh representasi fitur terintegrasi ini kemudian diumpankan ke dalam beberapa lapisan *multilayer perceptron* dan diakhiri dengan klasifikasi *softmax* untuk memprediksi label sentimen akhir, seperti positif, netral, atau negatif.
 
 ### 2.2.8 Valence-Arousal Regression
 
@@ -604,7 +636,7 @@ CCC mengukur agreement antara prediksi dan ground truth, dengan mempertimbangkan
 Kedua loss tersebut memiliki fokus evaluasi yang berbeda namun saling melengkapi. MSE menekan selisih nilai prediksi terhadap target secara langsung, sedangkan CCC memastikan pola prediksi tetap selaras dengan distribusi anotasi.
 Sinkron dengan BAB III, pendekatan pelatihan VA Regressor pada penelitian ini menggunakan kombinasi CCC dan MSE agar model tidak hanya akurat secara numerik, tetapi juga konsisten dalam menangkap kecenderungan emosi pada data teks.
 
-#### C. Metrik Kalibrasi Expected Calibration Error (ECE)
+#### D. Metrik Kalibrasi Expected Calibration Error (ECE)
 
 Untuk mengukur probabilitas keandalan dan kualitas kalibrasi (keyakinan) model dari nilai luaran probabilitas *logits* di klasifikasi akhirnya, digunakan formulasi **Expected Calibration Error (ECE)** (Guo et al., 2017):
 
@@ -622,12 +654,22 @@ Evaluasi kinerja pemodelan secara empiris dapat diukur menggunakan beberapa metr
 
 | Metrik | Formula | Deskripsi |
 |--------|---------|-----------|
-| Accuracy | $\frac{TP + TN}{TP + TN + FP + FN}$ | Perbandingan mutlak seluruh presisi rasio referensi (*ground truth*) proporsional positif dan negatif |
+| Accuracy | $\frac{TP + TN}{TP + TN + FP + FN}$ | Persentase jumlah tebakan model yang tepat dari keseluruhan data uji |
 | Precision | $\frac{TP}{TP + FP}$ | Ketepatan prediksi positif |
 | Recall | $\frac{TP}{TP + FN}$ | Sensitivitas deteksi |
 | F1-Score | $2 \cdot \frac{P \cdot R}{P + R}$ | Rata-rata harmonik *precision* dan *recall* |
 
-Metrik klasifikasi di atas dipilih untuk memberi gambaran yang berimbang. *Precision*, *recall*, dan F1-score diperlukan untuk membaca keseimbangan akurasi prediksi model pada tiap-tiap kelas emosi tanpa bergantung mutlak ke skala akurasi agregat (Sokolova & Lapalme, 2009). Secara keseluruhan, presisi gabungan mendeteksi kecenderungan apakah model memihak *false positive* maupun *false negative* dibandingkan tebakan aslinya.
+Tabel 2.10 merupakan metrik klasifikasi yang dipilih untuk memberi gambaran yang berimbang. *Precision*, *recall*, dan F1-score diperlukan untuk membaca keseimbangan akurasi prediksi model pada tiap-tiap kelas emosi tanpa bergantung mutlak ke skala akurasi agregat (Sokolova & Lapalme, 2009). Secara keseluruhan, presisi gabungan mendeteksi kecenderungan apakah model memihak *false positive* maupun *false negative* dibandingkan tebakan aslinya.
+
+Selain metrik evaluasi di atas, tugas klasifikasi emosi diskret pada sistem ITIN memerlukan fungsi loss yang sesuai untuk mengoptimasi distribusi probabilitas kelas selama pelatihan. **Cross-Entropy Loss** merupakan fungsi loss standar untuk tugas klasifikasi yang mengukur ketidaksesuaian antara distribusi probabilitas prediksi model dan distribusi target sebenarnya (Goodfellow et al., 2016). Secara formal, Cross-Entropy Loss untuk klasifikasi multi-kelas didefinisikan sebagai:
+
+$$\mathcal{L}_{CE} = -\sum_{c=1}^{C} y_c \log(\hat{y}_c) \tag{12}$$
+
+Formula (12) menghitung penalti berdasarkan seberapa jauh distribusi probabilitas prediksi model menyimpang dari label target.
+
+Di mana $C$ adalah jumlah kelas, $y_c$ adalah label kebenaran aktual (*ground truth*) biner yang bernilai 1 untuk kelas target dan 0 untuk kelas lainnya, dan $\hat{y}_c$ adalah probabilitas prediksi model untuk kelas $c$ yang diperoleh melalui fungsi softmax atas logits. Karena $y_c$ hanya bernilai 1 pada satu kelas target ($c^*$), formula ini secara efektif menghitung $-\log(\hat{y}_{c^*})$, sehingga memberikan penalti yang semakin besar ketika model memprediksi probabilitas rendah untuk kelas yang benar. Cross-Entropy Loss dengan jenis *Categorical Cross-Entropy* sangat cocok digunakan dalam kasus klasifikasi gambar dan analisis sentimen. Berdasarkan penelitian Li (2025), keunggulan utama dari Cross-Entropy Loss ini adalah kemampuannya dalam mencapai tingkat konvergensi yang lebih cepat dibandingkan fungsi loss lainnya, serta memberikan akurasi yang lebih tinggi dan kemampuan generalisasi yang lebih kuat pada berbagai skenario validasi maupun pengujian. Oleh karena itu, Cross-Entropy Loss dipilih untuk komponen klasifikasi ITIN pada penelitian ini (Goodfellow et al., 2016).
+
+
 
 #### B. Metrik Regresi
 
@@ -703,10 +745,13 @@ Relasi antarkomponen dalam kerangka ini disusun agar konsisten dengan BAB III, k
 7. *Cross-Modal QKV Attention* ........................................................................... (6b)
 8. *Mean Squared Error* (MSE) ................................................................................ (7)
 9. *Concordance Correlation Coefficient* (CCC) ..................................................... (8)
-10. *Weighted Fusion* (ITIN) ...................................................................................... (9)
+10. *Weighted Logit Fusion* ..................................................................................... (9)
 11. *Adaptive Gating Probability* ............................................................................ (9a)
 12. *Adaptive Gated Fusion* ................................................................................... (9b)
 13. *Expected Calibration Error* (ECE) ..................................................................... (10)
+14. *Region Scoring* (*Ink-Based Detection*) ............................................................. (11)
+15. *Cross-Entropy Loss* (Klasifikasi) ...................................................................... (12)
+
 
 ---
 
@@ -739,6 +784,8 @@ Devlin, J., Chang, M. W., Lee, K., & Toutanova, K. (2019). BERT: Pre-training of
 Ekman, P. (1992). An argument for basic emotions. *Cognition & Emotion*, *6*(3-4), 169-200. https://doi.org/10.1080/02699939208411068
 
 Gandhi, A., Adhvaryu, K., Poria, S., Cambria, E., & Hussain, A. (2022). Multimodal sentiment analysis: A systematic review of history, datasets, multimodal fusion methods, applications, challenges and future directions. *Information Fusion*, *91*, 424-444. https://doi.org/10.1016/j.inffus.2022.09.025
+
+Goodfellow, I., Bengio, Y., & Courville, A. (2016). *Deep Learning*. MIT Press. https://www.deeplearningbook.org/
 
 He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. *Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition*, 770-778. https://doi.org/10.1109/CVPR.2016.90
 

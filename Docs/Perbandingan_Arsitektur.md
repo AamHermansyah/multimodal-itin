@@ -6,17 +6,17 @@ Dokumen ini menjelaskan **perbedaan arsitektur** antara model ITIN dari artikel 
 
 ## 📋 Ringkasan Perbedaan
 
-| # | Aspek | ITIN Referensi (Artikel) | Implementasi Kita |
-|---|-------|--------------------------|-------------------|
-| 1 | **Region Detection** | Faster RCNN (ResNet101 backbone) | Ink-based Bounding Box Detection (OpenCV) |
-| 2 | **Region Feature Backbone** | ResNet101 (via Faster RCNN) | ResNet50 standalone per crop (2048-d) |
-| 3 | **Cross-Modal Fusion** | Single-stage attention + single gated output | **Two-stage** QKV attention + **dual** gated output |
-| 4 | **Fused Output** | Satu vektor `C` (Fused Alignment Feature) | Dua vektor: `out_img` dan `out_txt` |
-| 5 | **Context Fusion** | Concat + MLP → F1, F2 (dua representasi) | **Dual-branch classifier** langsung dari concat |
-| 6 | **Final Fusion** | Weighted feature: `λ·F1 + (1-λ)·F2` → Softmax | Weighted **logits**: `0.7·logits_A + 0.3·logits_B` |
-| 7 | **Valence-Arousal (VA)** | ❌ Tidak ada | ✅ VA features dari RoBERTa regressor |
-| 8 | **Sequence Reduction** | Tidak ada mekanisme khusus; **sentence representation diperoleh dari Bi-GRU dan average pooling word features** | **SummaryAttn** (learned attention pooling) |
-| 9 | **Residual Connection** | **Tidak digunakan dalam arsitektur ITIN** | ✅ Residual pada fusion MLP |
+| # | Aspek | ITIN Referensi (Artikel) | Implementasi Kita | Alasan / Kelebihan Implementasi |
+|---|-------|--------------------------|-------------------|--------------------------------|
+| 1 | **Region Detection** | Faster RCNN (ResNet101 backbone) | Ink-based Bounding Box Detection (OpenCV) | Faster RCNN dilatih pada COCO (natural images) sehingga kurang cocok untuk mendeteksi goresan/coretan anak. Ink-based detection secara langsung mendeteksi area tinta tanpa perlu model deteksi objek berat, lebih ringan dan domain-specific. |
+| 2 | **Region Feature Backbone** | ResNet101 (via Faster RCNN) | ResNet50 standalone per crop (2048-d) | ResNet50 lebih ringan secara komputasi namun tetap menghasilkan fitur yang cukup representatif (2048-d). Karena deteksi region sudah dilakukan oleh ink detection, tidak perlu backbone seberat ResNet101. |
+| 3 | **Cross-Modal Fusion** | Single-stage attention + single gated output | **Two-stage** QKV attention + **dual** gated output | Dua tahap cross-attention memungkinkan alignment yang lebih mendalam — tahap pertama menangkap relasi awal, tahap kedua melakukan refinement. Ini meningkatkan kualitas representasi multimodal. |
+| 4 | **Fused Output** | Satu vektor `C` (Fused Alignment Feature) | Dua vektor: `out_img` dan `out_txt` | Mempertahankan dua representasi terpisah memungkinkan setiap branch classifier fokus pada modalitas dominannya, sehingga informasi tidak hilang akibat kompresi ke satu vektor. |
+| 5 | **Context Fusion** | Concat + MLP → F1, F2 (dua representasi) | **Dual-branch classifier** langsung dari concat | Desain lebih sederhana dan langsung — setiap branch sudah mendapat fused feature, context, dan VA yang di-concat lalu diprediksi secara independen, mengurangi parameter MLP tambahan. |
+| 6 | **Final Fusion** | Weighted feature: `λ·F1 + (1-λ)·F2` → Softmax | Weighted **logits**: `0.7·logits_A + 0.3·logits_B` | Fusi di level logits (late fusion) lebih fleksibel karena setiap branch menghasilkan prediksi independen. Ini memungkinkan analisis kontribusi per-branch dan lebih robust terhadap noise pada salah satu modalitas. |
+| 7 | **Valence-Arousal (VA)** | ❌ Tidak ada | ✅ VA features dari RoBERTa regressor | Menambahkan dimensi afektif (valence-arousal) dari teks deskripsi anak memberikan sinyal emosional eksplisit yang tidak ditangkap oleh fitur visual maupun semantik biasa. Ini merupakan **novelty utama**. |
+| 8 | **Sequence Reduction** | Tidak ada mekanisme khusus; **sentence representation diperoleh dari Bi-GRU dan average pooling word features** | **SummaryAttn** (learned attention pooling) | SummaryAttn secara adaptif mempelajari bobot pentingnya setiap token, lebih ekspresif dibanding average pooling yang memperlakukan semua token secara sama. |
+| 9 | **Residual Connection** | **Tidak digunakan dalam arsitektur ITIN** | ✅ Residual pada fusion MLP | Residual connection membantu aliran gradien saat training sehingga mempermudah optimisasi dan meningkatkan stabilitas training, terutama pada jaringan yang lebih dalam. |
 
 ---
 
@@ -108,12 +108,12 @@ flowchart TB
 
 **Perbedaan kunci:**
 
-| Aspek | Referensi | Implementasi |
-|-------|-----------|--------------|
-| Tahap alignment | 1 tahap | **2 tahap** (initial + refined) |
-| Output fusion | 1 vektor (`C`) | **2 vektor** (`out_img`, `out_txt`) |
-| Gating | Gate pada alignment saja | Gate **+ concat + MLP + residual** |
-| Reduksi sequence | Tidak spesifik | **SummaryAttn** (learned pooling) |
+| Aspek | Referensi | Implementasi | Alasan / Kelebihan Implementasi |
+|-------|-----------|--------------|---------------------------------|
+| Tahap alignment | 1 tahap | **2 tahap** (initial + refined) | Refinement di tahap kedua meningkatkan presisi alignment antar-modalitas |
+| Output fusion | 1 vektor (`C`) | **2 vektor** (`out_img`, `out_txt`) | Representasi terpisah memungkinkan branch classifier yang lebih spesifik per modalitas |
+| Gating | Gate pada alignment saja | Gate **+ concat + MLP + residual** | Residual menjaga informasi asli, MLP menambah kapasitas non-linear |
+| Reduksi sequence | Tidak spesifik | **SummaryAttn** (learned pooling) | Attention pooling lebih ekspresif dibanding average pooling statis |
 
 ---
 
@@ -272,19 +272,19 @@ flowchart TB
 
 ## 📐 Perbandingan Dimensi Feature
 
-| Tahap | Referensi | Implementasi |
-|-------|-----------|--------------|
-| Region features | ResNet101 via FRCNN | ResNet50: **2048-d** |
-| Region embeddings | Linear → D | Linear → **1024** + L2Norm |
-| Word embeddings | BERT-base → 768 | BERT-base → **768** |
-| Word features (after GRU) | BiGRU → D | BiGRU → **1024** (avg fwd+bwd) |
-| Visual context | ResNet18 → D | ResNet18 → **512** |
-| Text context | Average pooling → D | Mean pooling → **1024** |
-| Fused alignment | Satu vektor C | **Dua vektor** (1024 each) |
-| VA features | ❌ | **64-d** |
-| Branch A input | [C, visual_ctx] | [fused_img, img_ctx, va] = **1600** |
-| Branch B input | [C, text_ctx] | [fused_txt, txt_ctx, va] = **2112** |
-| Final output | Softmax(F) | **Weighted sum logits → argmax** |
+| Tahap | Referensi | Implementasi | Alasan / Kelebihan Implementasi |
+|-------|-----------|--------------|---------------------------------|
+| Region features | ResNet101 via FRCNN | ResNet50: **2048-d** | Lebih ringan secara komputasi, fitur 2048-d tetap representatif |
+| Region embeddings | Linear → D | Linear → **1024** + L2Norm | L2 normalization menstabilkan skala fitur antar-region |
+| Word embeddings | BERT-base → 768 | BERT-base → **768** | Sama dengan referensi, sudah optimal |
+| Word features (after GRU) | BiGRU → D | BiGRU → **1024** (avg fwd+bwd) | Dimensi 1024 seimbang dengan region embedding |
+| Visual context | ResNet18 → D | ResNet18 → **512** | ResNet18 cukup untuk global context, efisien |
+| Text context | Average pooling → D | Mean pooling → **1024** | Konsisten dengan dimensi BiGRU output |
+| Fused alignment | Satu vektor C | **Dua vektor** (1024 each) | Dual output memungkinkan prediksi per-branch yang independen |
+| VA features | ❌ | **64-d** | Menambah sinyal afektif eksplisit sebagai novelty |
+| Branch A input | [C, visual_ctx] | [fused_img, img_ctx, va] = **1600** | Informasi lebih kaya: fused + context + VA |
+| Branch B input | [C, text_ctx] | [fused_txt, txt_ctx, va] = **2112** | Informasi lebih kaya: fused + context + VA |
+| Final output | Softmax(F) | **Weighted sum logits → argmax** | Late fusion logits lebih fleksibel dan interpretable |
 
 ---
 

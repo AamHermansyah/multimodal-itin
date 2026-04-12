@@ -3,10 +3,10 @@
     "file": "1.jpg",
     "text": "Mother was lying crying on a chair",
     "prediction": "Sadness",
-    "confidence": 0.9998334646224976,
+    "confidence": 0.998798131942749,
     "probabilities": {
-      "Happiness": 0.000166482845088467,
-      "Sadness": 0.9998334646224976
+      "Happiness": 0.0012018054258078337,
+      "Sadness": 0.998798131942749
     },
     "va": {
       "valence": 1.8636291027069092,
@@ -22,10 +22,10 @@
     "file": "10.jpg",
     "text": "I like playing in the rain, but why don’t adults l...",
     "prediction": "Happiness",
-    "confidence": 0.9652448296546936,
+    "confidence": 0.9245087504386902,
     "probabilities": {
-      "Happiness": 0.9652448296546936,
-      "Sadness": 0.03475519269704819
+      "Happiness": 0.9245087504386902,
+      "Sadness": 0.07549121975898743
     },
     "va": {
       "valence": 2.9364664554595947,
@@ -41,10 +41,10 @@
     "file": "11.jpg",
     "text": "Two women are blushing because of one man",
     "prediction": "Sadness",
-    "confidence": 0.9947726130485535,
+    "confidence": 0.9789538979530334,
     "probabilities": {
-      "Happiness": 0.005227390676736832,
-      "Sadness": 0.9947726130485535
+      "Happiness": 0.021046098321676254,
+      "Sadness": 0.9789538979530334
     },
     "va": {
       "valence": 3.563415765762329,
@@ -60,10 +60,10 @@
     "file": "2.jpg",
     "text": "I'm crying happily on my birthday",
     "prediction": "Happiness",
-    "confidence": 0.9985252022743225,
+    "confidence": 0.9966375827789307,
     "probabilities": {
-      "Happiness": 0.9985252022743225,
-      "Sadness": 0.001474810647778213
+      "Happiness": 0.9966375827789307,
+      "Sadness": 0.003362359246239066
     },
     "va": {
       "valence": 4.0740251541137695,
@@ -79,10 +79,10 @@
     "file": "3.jpg",
     "text": "I am playing in the park while carrying a cat",
     "prediction": "Happiness",
-    "confidence": 0.997008740901947,
+    "confidence": 0.9955593347549438,
     "probabilities": {
-      "Happiness": 0.997008740901947,
-      "Sadness": 0.002991262823343277
+      "Happiness": 0.9955593347549438,
+      "Sadness": 0.004440640565007925
     },
     "va": {
       "valence": 3.3272345066070557,
@@ -98,10 +98,10 @@
     "file": "4.jpg",
     "text": "My two friends and I are outside",
     "prediction": "Happiness",
-    "confidence": 0.5241990089416504,
+    "confidence": 0.9046933650970459,
     "probabilities": {
-      "Happiness": 0.5241990089416504,
-      "Sadness": 0.4758009612560272
+      "Happiness": 0.9046933650970459,
+      "Sadness": 0.09530665725469589
     },
     "va": {
       "valence": 3.276019811630249,
@@ -117,10 +117,10 @@
     "file": "5.jpg",
     "text": "My friends and I are holding hands while the weath...",
     "prediction": "Happiness",
-    "confidence": 0.9994714856147766,
+    "confidence": 0.9990434050559998,
     "probabilities": {
-      "Happiness": 0.9994714856147766,
-      "Sadness": 0.000528487958945334
+      "Happiness": 0.9990434050559998,
+      "Sadness": 0.000956565432716161
     },
     "va": {
       "valence": 3.7522335052490234,
@@ -136,10 +136,10 @@
     "file": "6.jpg",
     "text": "My friend is jealous because I have a beautiful bl...",
     "prediction": "Sadness",
-    "confidence": 0.9986833930015564,
+    "confidence": 0.9843733310699463,
     "probabilities": {
-      "Happiness": 0.0013166117714717984,
-      "Sadness": 0.9986833930015564
+      "Happiness": 0.015626689419150352,
+      "Sadness": 0.9843733310699463
     },
     "va": {
       "valence": 2.676161050796509,
@@ -155,10 +155,10 @@
     "file": "7.jpg",
     "text": "I shout loudly while chasing my female friend so t...",
     "prediction": "Sadness",
-    "confidence": 0.9989350438117981,
+    "confidence": 0.9961332082748413,
     "probabilities": {
-      "Happiness": 0.0010649149771779776,
-      "Sadness": 0.9989350438117981
+      "Happiness": 0.00386684644035995,
+      "Sadness": 0.9961332082748413
     },
     "va": {
       "valence": 2.5537238121032715,
@@ -174,10 +174,10 @@
     "file": "8.jpg",
     "text": "I am crying sadly because I have no friends to pla...",
     "prediction": "Sadness",
-    "confidence": 0.9999985694885254,
+    "confidence": 0.9999425411224365,
     "probabilities": {
-      "Happiness": 1.4510799246636452e-06,
-      "Sadness": 0.9999985694885254
+      "Happiness": 5.742668508901261e-05,
+      "Sadness": 0.9999425411224365
     },
     "va": {
       "valence": 1.5216602087020874,
@@ -193,10 +193,10 @@
     "file": "9.jpg",
     "text": "I am touched because my friend accompanies me so t...",
     "prediction": "Happiness",
-    "confidence": 0.9851559400558472,
+    "confidence": 0.9795037508010864,
     "probabilities": {
-      "Happiness": 0.9851559400558472,
-      "Sadness": 0.014844035729765892
+      "Happiness": 0.9795037508010864,
+      "Sadness": 0.020496245473623276
     },
     "va": {
       "valence": 3.6196136474609375,

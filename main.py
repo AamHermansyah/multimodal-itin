@@ -192,7 +192,7 @@ app.add_middleware(
 )
 
 # ── Jinja2 Templates ──
-templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+templates = Jinja2Templates(directory=Path(__file__).parent / "Templates")
 
 
 # ──────────────────────────────────────────────

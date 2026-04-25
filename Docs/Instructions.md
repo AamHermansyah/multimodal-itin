@@ -40,6 +40,34 @@ python extract_regions.py --dataset_dir "./Dataset" --backbone resnet50 --k 36 `
 python train_va_regressor.py --epochs 10 --batch_size 16 --loss_type ccc_mse --ccc_weight 0.5
 ```
 
+## 5.1) Plot Training Curves VA (setelah training selesai)
+
+### 5.1.1 Grafik Lengkap (6-panel + semua grafik individual)
+```powershell
+python plot_va_curves.py
+```
+
+### 5.1.2 Hanya Grafik 6-panel Utama (lebih cepat, untuk BAB 4)
+```powershell
+python plot_va_curves.py --full_only
+```
+
+### 5.1.3 Resolusi Tinggi untuk Publikasi (DPI 300)
+```powershell
+python plot_va_curves.py --dpi 300
+```
+
+### 5.1.4 Output ke Folder Berbeda
+```powershell
+python plot_va_curves.py --dpi 300 --out_dir "./Dataset/Results"
+```
+
+**Output:**
+- `va_training_full.png` — Grafik 6-panel komprehensif (Train Loss, RMSE, CCC, Pearson, Spearman, MSE per dimensi)
+- `va_training_ccc.png` — Grafik CCC Valence & Arousal (metrik utama)
+- `va_training_loss.png`, `va_training_mse.png`, `va_training_rmse.png`, `va_training_pearson.png`, `va_training_spearman.png`
+- `va_training_full.md` — Tabel data numerik lengkap per epoch
+
 ## 6) Extract VA Features dari Teks Dataset
 ```powershell
 python extract_va.py --dataset_dir "./Dataset" --va_model_dir "./Dataset/Checkpoints/va_regressor"

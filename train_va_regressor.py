@@ -407,6 +407,48 @@ def plot_pred_vs_true(y_true: np.ndarray, y_pred: np.ndarray, save_path: Path, t
     plt.savefig(save_path, dpi=150)
     plt.close()
 
+    # Save MD table alongside PNG
+    try:
+        _rmse = float(np.sqrt(np.mean((y_true - y_pred) ** 2)))
+        _bias = float(np.mean(y_pred - y_true))
+        _corr = float(np.corrcoef(y_true, y_pred)[0, 1]) if len(y_true) > 1 else float("nan")
+        _bin_edges = np.linspace(float(y_true.min()), float(y_true.max()), 6)
+        _rows_bin = ""
+        for _i in range(len(_bin_edges) - 1):
+            _mask = (y_true >= _bin_edges[_i]) & (y_true < _bin_edges[_i + 1])
+            if _mask.sum() > 0:
+                _loc_rmse = float(np.sqrt(np.mean((y_true[_mask] - y_pred[_mask]) ** 2)))
+                _rows_bin += (
+                    f"| {_bin_edges[_i]:.2f}–{_bin_edges[_i+1]:.2f} |"
+                    f" {int(_mask.sum())} |"
+                    f" {float(y_true[_mask].mean()):.4f} |"
+                    f" {float(y_pred[_mask].mean()):.4f} |"
+                    f" {_loc_rmse:.4f} |\n"
+                )
+        save_path.with_suffix(".md").write_text(f"""# {title} — Data Numerik
+
+## Metrik Keseluruhan
+| Metrik | Nilai |
+|--------|-------|
+| RMSE | {_rmse:.6f} |
+| Pearson r | {_corr:.6f} |
+| Bias (Mean Pred − Mean True) | {_bias:.6f} |
+| Mean True | {float(y_true.mean()):.6f} |
+| Mean Pred | {float(y_pred.mean()):.6f} |
+| Std True | {float(y_true.std()):.6f} |
+| Std Pred | {float(y_pred.std()):.6f} |
+| N Sampel | {len(y_true)} |
+
+## Analisis per Rentang Nilai (5 bins)
+| Rentang True | N | Mean True | Mean Pred | RMSE Lokal |
+|-------------|---|-----------|-----------|-----------|
+{_rows_bin}
+> Bias positif = model cenderung overestimate. Bias negatif = underestimate.
+""", encoding="utf-8")
+        print(f"  → Tabel MD disimpan: {save_path.with_suffix('.md')}")
+    except Exception as _e:
+        print(f"[WARN] Gagal menyimpan MD untuk {title}: {_e}")
+
 
 def plot_training_curves(history: List[Dict], save_path: Path) -> None:
     import matplotlib.pyplot as plt
@@ -440,6 +482,33 @@ def plot_training_curves(history: List[Dict], save_path: Path) -> None:
     plt.tight_layout()
     plt.savefig(save_path, dpi=150)
     plt.close()
+
+    # Save MD table alongside PNG
+    try:
+        _md_rows = "\n".join(
+            f"| {h['epoch']} | {h.get('train_loss', 0):.6f} | {h.get('mse_total', 0):.6f} |"
+            f" {h.get('rmse_total', 0):.6f} | {h.get('ccc_valence', 0):.6f} |"
+            f" {h.get('ccc_arousal', 0):.6f} |"
+            f" {(h.get('ccc_valence', 0) + h.get('ccc_arousal', 0)) / 2:.6f} |"
+            for h in history
+        )
+        _best_ep = min(history, key=lambda h: h.get('mse_total', float('inf')))
+        save_path.with_suffix(".md").write_text(f"""# VA Training Curves — Data Numerik
+
+| Epoch | Train Loss | Val MSE | Val RMSE | CCC Valence | CCC Arousal | CCC Mean |
+|-------|-----------|---------|---------|------------|------------|---------|
+{_md_rows}
+
+## Ringkasan
+- Best epoch (MSE terkecil): {_best_ep['epoch']} (MSE = {_best_ep.get('mse_total', 0):.6f})
+- Train loss epoch 1: {history[0].get('train_loss', 0):.6f}
+- Train loss epoch terakhir: {history[-1].get('train_loss', 0):.6f}
+- CCC Valence terbaik: {max(h.get('ccc_valence', 0) for h in history):.6f}
+- CCC Arousal terbaik: {max(h.get('ccc_arousal', 0) for h in history):.6f}
+""", encoding="utf-8")
+        print(f"  → Tabel MD disimpan: {save_path.with_suffix('.md')}")
+    except Exception as _e:
+        print(f"[WARN] Gagal menyimpan MD untuk training curves: {_e}")
 
 
 # -------------------------

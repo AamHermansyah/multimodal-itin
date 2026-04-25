@@ -206,6 +206,37 @@ def plot_va_distributions(df_train: pd.DataFrame, df_test: pd.DataFrame, out_dir
     plt.savefig(out_dir / "valence_distribution.png", dpi=150)
     plt.close()
 
+    # MD: Valence distribution
+    try:
+        _all_v = pd.concat([df_train[["valence"]], df_test[["valence"]]], ignore_index=True) if not (df_train.empty and df_test.empty) else pd.DataFrame({"valence": [0, 1]})
+        _v_min = float(_all_v["valence"].min())
+        _v_max = float(_all_v["valence"].max())
+        _bins_v = np.linspace(_v_min, _v_max, 31)
+        _hist_tr_v = np.histogram(df_train["valence"], bins=_bins_v)[0] if not df_train.empty else np.zeros(30, dtype=int)
+        _hist_te_v = np.histogram(df_test["valence"], bins=_bins_v)[0] if not df_test.empty else np.zeros(30, dtype=int)
+        _rows_v = "\n".join(
+            f"| {_bins_v[i]:.3f}–{_bins_v[i+1]:.3f} | {_hist_tr_v[i]} | {_hist_te_v[i]} |"
+            for i in range(30)
+        )
+        _tr_vstats = f"| Train | {df_train['valence'].min():.4f} | {df_train['valence'].max():.4f} | {df_train['valence'].mean():.4f} | {df_train['valence'].std():.4f} | {df_train['valence'].median():.4f} |" if not df_train.empty else "| Train | — | — | — | — | — |"
+        _te_vstats = f"| Test  | {df_test['valence'].min():.4f} | {df_test['valence'].max():.4f} | {df_test['valence'].mean():.4f} | {df_test['valence'].std():.4f} | {df_test['valence'].median():.4f} |" if not df_test.empty else "| Test  | — | — | — | — | — |"
+        (out_dir / "valence_distribution.md").write_text(f"""# Valence Distribution — Data Numerik
+
+## Histogram Bin (30 bins)
+| Rentang Valence | Frekuensi Train | Frekuensi Test |
+|----------------|----------------|----------------|
+{_rows_v}
+
+## Statistik Ringkasan
+| Split | Min | Max | Mean | Std | Median |
+|-------|-----|-----|------|-----|--------|
+{_tr_vstats}
+{_te_vstats}
+""", encoding="utf-8")
+        print(f"  → Tabel MD disimpan: {out_dir / 'valence_distribution.md'}")
+    except Exception as _e:
+        print(f"[WARN] Gagal menyimpan valence_distribution.md: {_e}")
+
     # Arousal histogram
     plt.figure(figsize=(6, 4))
     if not df_train.empty:
@@ -221,6 +252,37 @@ def plot_va_distributions(df_train: pd.DataFrame, df_test: pd.DataFrame, out_dir
     plt.savefig(out_dir / "arousal_distribution.png", dpi=150)
     plt.close()
 
+    # MD: Arousal distribution
+    try:
+        _all_a = pd.concat([df_train[["arousal"]], df_test[["arousal"]]], ignore_index=True) if not (df_train.empty and df_test.empty) else pd.DataFrame({"arousal": [0, 1]})
+        _a_min = float(_all_a["arousal"].min())
+        _a_max = float(_all_a["arousal"].max())
+        _bins_a = np.linspace(_a_min, _a_max, 31)
+        _hist_tr_a = np.histogram(df_train["arousal"], bins=_bins_a)[0] if not df_train.empty else np.zeros(30, dtype=int)
+        _hist_te_a = np.histogram(df_test["arousal"], bins=_bins_a)[0] if not df_test.empty else np.zeros(30, dtype=int)
+        _rows_a = "\n".join(
+            f"| {_bins_a[i]:.3f}–{_bins_a[i+1]:.3f} | {_hist_tr_a[i]} | {_hist_te_a[i]} |"
+            for i in range(30)
+        )
+        _tr_astats = f"| Train | {df_train['arousal'].min():.4f} | {df_train['arousal'].max():.4f} | {df_train['arousal'].mean():.4f} | {df_train['arousal'].std():.4f} | {df_train['arousal'].median():.4f} |" if not df_train.empty else "| Train | — | — | — | — | — |"
+        _te_astats = f"| Test  | {df_test['arousal'].min():.4f} | {df_test['arousal'].max():.4f} | {df_test['arousal'].mean():.4f} | {df_test['arousal'].std():.4f} | {df_test['arousal'].median():.4f} |" if not df_test.empty else "| Test  | — | — | — | — | — |"
+        (out_dir / "arousal_distribution.md").write_text(f"""# Arousal Distribution — Data Numerik
+
+## Histogram Bin (30 bins)
+| Rentang Arousal | Frekuensi Train | Frekuensi Test |
+|----------------|----------------|----------------|
+{_rows_a}
+
+## Statistik Ringkasan
+| Split | Min | Max | Mean | Std | Median |
+|-------|-----|-----|------|-----|--------|
+{_tr_astats}
+{_te_astats}
+""", encoding="utf-8")
+        print(f"  → Tabel MD disimpan: {out_dir / 'arousal_distribution.md'}")
+    except Exception as _e:
+        print(f"[WARN] Gagal menyimpan arousal_distribution.md: {_e}")
+
     # Joint VA scatter
     plt.figure(figsize=(6, 5))
     if not df_train.empty:
@@ -235,6 +297,26 @@ def plot_va_distributions(df_train: pd.DataFrame, df_test: pd.DataFrame, out_dir
     plt.tight_layout()
     plt.savefig(out_dir / "va_joint_distribution.png", dpi=150)
     plt.close()
+
+    # MD: Joint VA distribution
+    try:
+        _corr_tr = df_train[["valence", "arousal"]].corr().iloc[0, 1] if not df_train.empty and len(df_train) > 1 else float("nan")
+        _corr_te = df_test[["valence", "arousal"]].corr().iloc[0, 1] if not df_test.empty and len(df_test) > 1 else float("nan")
+        _tr_jstats = f"| Train | {len(df_train)} | {df_train['valence'].mean():.4f} | {df_train['valence'].std():.4f} | {df_train['arousal'].mean():.4f} | {df_train['arousal'].std():.4f} | {_corr_tr:.4f} |" if not df_train.empty else "| Train | 0 | — | — | — | — | — |"
+        _te_jstats = f"| Test  | {len(df_test)} | {df_test['valence'].mean():.4f} | {df_test['valence'].std():.4f} | {df_test['arousal'].mean():.4f} | {df_test['arousal'].std():.4f} | {_corr_te:.4f} |" if not df_test.empty else "| Test  | 0 | — | — | — | — | — |"
+        (out_dir / "va_joint_distribution.md").write_text(f"""# Joint VA Distribution — Data Numerik
+
+## Statistik per Split
+| Split | N | Mean Valence | Std Valence | Mean Arousal | Std Arousal | Corr(V,A) |
+|-------|---|-------------|------------|-------------|------------|----------|
+{_tr_jstats}
+{_te_jstats}
+
+> Corr(V,A) = Pearson correlation antara Valence dan Arousal dalam split tersebut.
+""", encoding="utf-8")
+        print(f"  → Tabel MD disimpan: {out_dir / 'va_joint_distribution.md'}")
+    except Exception as _e:
+        print(f"[WARN] Gagal menyimpan va_joint_distribution.md: {_e}")
 
     # Density contour (publication-style)
     try:
@@ -258,6 +340,27 @@ def plot_va_distributions(df_train: pd.DataFrame, df_test: pd.DataFrame, out_dir
             plt.tight_layout()
             plt.savefig(out_dir / "va_joint_density_contour.png", dpi=150)
             plt.close()
+
+            # MD: Joint VA density contour
+            try:
+                _q = [0.25, 0.50, 0.75]
+                _v_q = all_df["valence"].quantile(_q).values
+                _a_q = all_df["arousal"].quantile(_q).values
+                (out_dir / "va_joint_density_contour.md").write_text(f"""# Joint VA Density Contour — Data Numerik
+
+## Statistik Keseluruhan (Train + Test Gabungan, N={len(all_df)})
+| Dimensi | Min | Max | Mean | Std | Q25 | Q50 (Median) | Q75 |
+|---------|-----|-----|------|-----|-----|-------------|-----|
+| Valence | {all_df['valence'].min():.4f} | {all_df['valence'].max():.4f} | {all_df['valence'].mean():.4f} | {all_df['valence'].std():.4f} | {_v_q[0]:.4f} | {_v_q[1]:.4f} | {_v_q[2]:.4f} |
+| Arousal | {all_df['arousal'].min():.4f} | {all_df['arousal'].max():.4f} | {all_df['arousal'].mean():.4f} | {all_df['arousal'].std():.4f} | {_a_q[0]:.4f} | {_a_q[1]:.4f} | {_a_q[2]:.4f} |
+
+> Contour plot memvisualisasikan kepadatan distribusi joint VA.
+> Dua puncak kepadatan tinggi: area Valence rendah (Sadness) dan Valence tinggi (Happiness).
+> Train: {len(df_train)} sampel | Test: {len(df_test)} sampel
+""", encoding="utf-8")
+                print(f"  → Tabel MD disimpan: {out_dir / 'va_joint_density_contour.md'}")
+            except Exception as _e2:
+                print(f"[WARN] Gagal menyimpan va_joint_density_contour.md: {_e2}")
     except Exception as e:
         print(f"[WARN] Failed to generate VA density contour: {e}")
 

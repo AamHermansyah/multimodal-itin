@@ -76,6 +76,17 @@ from itin_model import ITINConfig, ITINEmotionClassifier
 
 
 # -------------------------
+# MD Table Helper
+# -------------------------
+
+def _save_md(path: Path, content: str) -> None:
+    """Save markdown table file alongside PNG (same name, .md extension)."""
+    md_path = path.with_suffix(".md")
+    md_path.write_text(content, encoding="utf-8")
+    print(f"  → Tabel MD disimpan: {md_path}")
+
+
+# -------------------------
 # GPU Info
 # -------------------------
 
@@ -493,6 +504,27 @@ def plot_training_curves(history: Dict, save_path: Path):
     plt.close()
     print(f"  → Training curves saved to: {save_path}")
 
+    # Save MD table
+    _epochs = list(range(1, len(history['train_loss']) + 1))
+    _best_acc_ep = int(np.argmax(history['val_acc'])) + 1
+    _rows = "\n".join(
+        f"| {e} | {l:.6f} | {a:.6f} |"
+        for e, l, a in zip(_epochs, history['train_loss'], history['val_acc'])
+    )
+    _save_md(save_path, f"""# Training Curves — Data Numerik
+
+| Epoch | Train Loss | Val Accuracy |
+|-------|-----------|-------------|
+{_rows}
+
+## Ringkasan
+- Total epoch: {len(_epochs)}
+- Loss awal (epoch 1): {history['train_loss'][0]:.6f}
+- Loss akhir (epoch {len(_epochs)}): {history['train_loss'][-1]:.6f}
+- Val accuracy terbaik: {max(history['val_acc']):.6f} (epoch {_best_acc_ep})
+- Val accuracy akhir: {history['val_acc'][-1]:.6f}
+""")
+
 
 def plot_confusion_matrix(y_true, y_pred, class_names: List[str], save_path: Path):
     """Plot and save confusion matrix heatmap."""
@@ -521,6 +553,39 @@ def plot_confusion_matrix(y_true, y_pred, class_names: List[str], save_path: Pat
     plt.savefig(save_path, dpi=150, bbox_inches='tight')
     plt.close()
     print(f"  → Confusion matrix saved to: {save_path}")
+
+    # Save MD table
+    _n = len(class_names)
+    _header = "| Aktual \\ Prediksi | " + " | ".join(class_names) + " |"
+    _sep = "|---|" + "---|" * _n
+    _rows_count = "\n".join(
+        "| **" + class_names[i] + "** | " + " | ".join(str(cm[i, j]) for j in range(_n)) + " |"
+        for i in range(_n)
+    )
+    _rows_norm = "\n".join(
+        "| **" + class_names[i] + "** | " + " | ".join(f"{cm_normalized[i, j]:.4f}" for j in range(_n)) + " |"
+        for i in range(_n)
+    )
+    _total = int(cm.sum())
+    _errors = _total - int(cm.trace())
+    _save_md(save_path, f"""# Confusion Matrix — Data Numerik
+
+## Matriks Hitungan (Raw Counts)
+{_header}
+{_sep}
+{_rows_count}
+
+Total sampel: {_total}
+
+## Matriks Normalisasi (Per Baris = Recall per Kelas)
+{_header}
+{_sep}
+{_rows_norm}
+
+## Ringkasan Kesalahan
+- Total salah klasifikasi: {_errors} dari {_total} ({_errors / _total * 100:.2f}%)
+- Total benar klasifikasi: {_total - _errors} dari {_total} ({(_total - _errors) / _total * 100:.2f}%)
+""")
 
 
 def plot_roc_curve(y_true, y_prob, class_names: List[str], save_path: Path):
@@ -552,6 +617,37 @@ def plot_roc_curve(y_true, y_prob, class_names: List[str], save_path: Path):
     plt.close()
     print(f"  → ROC curve saved to: {save_path}")
 
+    # Save MD table
+    if n_classes == 2:
+        _fpr, _tpr, _ = roc_curve(y_true, y_prob[:, 1])
+        _roc_auc = auc(_fpr, _tpr)
+        _idx = np.linspace(0, len(_fpr) - 1, min(20, len(_fpr)), dtype=int)
+        _rows = "\n".join(f"| {_fpr[i]:.4f} | {_tpr[i]:.4f} |" for i in _idx)
+        _md = f"""# ROC Curve — Data Numerik
+
+## AUC Score
+- **AUC-ROC = {_roc_auc:.4f}**
+
+## Sampel Titik FPR vs TPR (~20 titik representatif)
+| False Positive Rate | True Positive Rate |
+|---------------------|-------------------|
+{_rows}
+"""
+    else:
+        _y_true_bin = label_binarize(y_true, classes=list(range(n_classes)))
+        _auc_rows = ""
+        for _i, _name in enumerate(class_names):
+            _fpr, _tpr, _ = roc_curve(_y_true_bin[:, _i], y_prob[:, _i])
+            _roc_auc = auc(_fpr, _tpr)
+            _auc_rows += f"| {_name} | {_roc_auc:.4f} |\n"
+        _md = f"""# ROC Curve — Data Numerik
+
+## AUC per Kelas
+| Kelas | AUC |
+|-------|-----|
+{_auc_rows}"""
+    _save_md(save_path, _md)
+
 
 def plot_pr_curve(y_true, y_prob, class_names: List[str], save_path: Path):
     """Plot Precision-Recall curve (binary or multi-class)."""
@@ -581,6 +677,36 @@ def plot_pr_curve(y_true, y_prob, class_names: List[str], save_path: Path):
     plt.close()
     print(f"  → PR curve saved to: {save_path}")
 
+    # Save MD table
+    if n_classes == 2:
+        _prec, _rec, _ = precision_recall_curve(y_true, y_prob[:, 1])
+        _ap = average_precision_score(y_true, y_prob[:, 1])
+        _idx = np.linspace(0, len(_prec) - 1, min(20, len(_prec)), dtype=int)
+        _rows = "\n".join(f"| {_rec[i]:.4f} | {_prec[i]:.4f} |" for i in _idx)
+        _md = f"""# Precision-Recall Curve — Data Numerik
+
+## Average Precision Score
+- **AP = {_ap:.4f}**
+
+## Sampel Titik Recall vs Precision (~20 titik representatif)
+| Recall | Precision |
+|--------|----------|
+{_rows}
+"""
+    else:
+        _y_true_bin = label_binarize(y_true, classes=list(range(n_classes)))
+        _ap_rows = ""
+        for _i, _name in enumerate(class_names):
+            _ap = average_precision_score(_y_true_bin[:, _i], y_prob[:, _i])
+            _ap_rows += f"| {_name} | {_ap:.4f} |\n"
+        _md = f"""# Precision-Recall Curve — Data Numerik
+
+## Average Precision per Kelas
+| Kelas | AP |
+|-------|----|
+{_ap_rows}"""
+    _save_md(save_path, _md)
+
 
 def plot_per_class_metrics(y_true, y_pred, class_names: List[str], save_path: Path):
     """Plot per-class precision/recall/F1 bar chart."""
@@ -608,6 +734,19 @@ def plot_per_class_metrics(y_true, y_pred, class_names: List[str], save_path: Pa
     plt.savefig(save_path, dpi=150, bbox_inches="tight")
     plt.close()
     print(f"  → Per-class metrics saved to: {save_path}")
+
+    # Save MD table
+    _rows = "\n".join(
+        f"| {class_names[i]} | {precision[i]:.4f} | {recall[i]:.4f} | {f1[i]:.4f} |"
+        for i in range(len(class_names))
+    )
+    _save_md(save_path, f"""# Per-Class Metrics — Data Numerik
+
+| Kelas | Precision | Recall | F1-Score |
+|-------|-----------|--------|---------|
+{_rows}
+| **Macro Avg** | {precision.mean():.4f} | {recall.mean():.4f} | {f1.mean():.4f} |
+""")
 
 
 def plot_calibration_bars(probs: np.ndarray, labels: np.ndarray, save_path: Path, n_bins: int = 10):
@@ -642,6 +781,21 @@ def plot_calibration_bars(probs: np.ndarray, labels: np.ndarray, save_path: Path
     plt.savefig(save_path, dpi=150, bbox_inches="tight")
     plt.close()
     print(f"  → Calibration bar plot saved to: {save_path}")
+
+    # Save MD table
+    _rows = "\n".join(
+        f"| {bin_centers[i]:.2f} | {bin_acc[i]:.4f} | {bin_conf[i]:.4f} |"
+        for i in range(n_bins)
+    )
+    _save_md(save_path, f"""# Calibration Bars — Data Numerik
+
+| Confidence Bin Center | Accuracy Aktual | Mean Confidence |
+|----------------------|----------------|----------------|
+{_rows}
+
+> Bin kosong (tidak ada sampel) ditampilkan sebagai accuracy=0.0.
+> Semakin dekat Accuracy Aktual ke Mean Confidence, semakin baik kalibrasi model.
+""")
 
 
 def save_error_gallery(val_ds, preds, labels, class_names: List[str], out_dir: Path,
@@ -695,6 +849,28 @@ def save_error_gallery(val_ds, preds, labels, class_names: List[str], out_dir: P
         grid.save(grid_path)
         print(f"  → Error gallery saved to: {out_dir}")
 
+        # Save MD table
+        _rows = ""
+        for _idx_num, _pos in enumerate(wrong_positions[:max_samples], 1):
+            _ds_idx = _pos
+            if hasattr(val_ds, "indices"):
+                _ds_idx = val_ds.indices[_pos]
+            _img_path = val_ds.dataset.samples[_ds_idx][0]
+            _true_label = class_names[int(labels[_pos])]
+            _pred_label = class_names[int(preds[_pos])]
+            _rows += f"| {_idx_num} | {_img_path.stem} | {_true_label} | {_pred_label} |\n"
+        _md = f"""# Error Gallery — Data Numerik
+
+## Sampel yang Salah Diklasifikasi ({len(wrong_positions[:max_samples])} dari {len(wrong_positions)} total)
+| No | ID Sampel | Label Aktual | Prediksi Model |
+|----|-----------|-------------|----------------|
+{_rows}
+> Total kesalahan pada validation set: {len(wrong_positions)} sampel.
+> Gambar individual tersedia di folder error_gallery/ dengan nama err_{{idx}}_{{id}}.png.
+"""
+        (out_dir / "error_gallery.md").write_text(_md, encoding="utf-8")
+        print(f"  → Tabel MD disimpan: {out_dir / 'error_gallery.md'}")
+
 
 def compute_ece(probs: np.ndarray, labels: np.ndarray, n_bins: int = 10) -> float:
     """Expected Calibration Error (top-label)."""
@@ -740,6 +916,21 @@ def plot_calibration_curve(probs: np.ndarray, labels: np.ndarray, save_path: Pat
     plt.close()
     print(f"  → Calibration curve saved to: {save_path}")
 
+    # Save MD table
+    _rows = "\n".join(
+        f"| {bin_conf[i]:.4f} | {bin_acc[i]:.4f} |"
+        for i in range(n_bins)
+    )
+    _save_md(save_path, f"""# Calibration Curve — Data Numerik
+
+| Confidence (Rata-rata Bin) | Accuracy Aktual |
+|---------------------------|----------------|
+{_rows}
+
+> Diagonal sempurna: confidence == accuracy.
+> Jika Accuracy > Confidence → model under-confident. Jika Accuracy < Confidence → model over-confident.
+""")
+
 
 def plot_va_scatter(va_values: np.ndarray, y_true, class_names: List[str], save_path: Path):
     """Plot valence-arousal scatter colored by class."""
@@ -774,6 +965,28 @@ def plot_va_scatter(va_values: np.ndarray, y_true, class_names: List[str], save_
     plt.savefig(save_path, dpi=150, bbox_inches="tight")
     plt.close()
     print(f"  → VA scatter saved to: {save_path}")
+
+    # Save MD table
+    if va_values is not None and va_values.size > 0:
+        _rows = ""
+        for _i, _name in enumerate(class_names):
+            _mask = np.array(y_true) == _i
+            if _mask.sum() == 0:
+                continue
+            _v = va_values[_mask, 0]
+            _a = va_values[_mask, 1]
+            _rows += (
+                f"| {_name} | {int(_mask.sum())} | {_v.mean():.4f} | {_v.std():.4f} |"
+                f" {_a.mean():.4f} | {_a.std():.4f} |\n"
+            )
+        _save_md(save_path, f"""# VA Scatter — Data Numerik
+
+## Statistik Valence-Arousal per Kelas (Validation Set)
+| Kelas | N Sampel | Mean Valence | Std Valence | Mean Arousal | Std Arousal |
+|-------|---------|-------------|------------|-------------|------------|
+{_rows}
+> Data berasal dari validation set yang digunakan saat evaluasi akhir training.
+""")
 
 
 def save_classification_report(y_true, y_pred, class_names: List[str], save_path: Path):

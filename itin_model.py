@@ -342,22 +342,21 @@ class ITINEmotionClassifier(nn.Module):
         img_seq = self.img_enc(region_feats)               # [B, R, 1024]
         # token embedding sequence + text context
         txt_seq, txt_ctx = self.txt_enc(input_ids, attention_mask)  # [B, T, 1024], [B,1024]
-        # ITIN fusion: outputs two summaries; we follow your demo and use out_img as "fused"
-        out_img, _ = self.fuser(img_seq, txt_seq)          # [B,1024]
-        fused = out_img
+        # ITIN fusion: out_img = image-centric summary, out_txt = text-centric summary
+        out_img, out_txt = self.fuser(img_seq, txt_seq)    # [B,1024] each
 
         # global image context
         img_ctx = self.img_global(image_tensor)            # [B,512]
 
         if self.cfg.use_va:
             if va is None:
-                va = torch.zeros((fused.size(0), self.cfg.va_dim), device=fused.device)
+                va = torch.zeros((out_img.size(0), self.cfg.va_dim), device=out_img.device)
             va_feat = self.va_proj(va)
-            img_in = torch.cat([fused, img_ctx, va_feat], dim=-1)
-            txt_in = torch.cat([fused, txt_ctx, va_feat], dim=-1)
+            img_in = torch.cat([out_img, img_ctx, va_feat], dim=-1)
+            txt_in = torch.cat([out_txt, txt_ctx, va_feat], dim=-1)
         else:
-            img_in = torch.cat([fused, img_ctx], dim=-1)
-            txt_in = torch.cat([fused, txt_ctx], dim=-1)
+            img_in = torch.cat([out_img, img_ctx], dim=-1)
+            txt_in = torch.cat([out_txt, txt_ctx], dim=-1)
 
         logits_img = self.fc_img(img_in)
         logits_txt = self.fc_txt(txt_in)

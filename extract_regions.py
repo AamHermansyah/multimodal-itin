@@ -546,6 +546,30 @@ def main():
                 plt.savefig(viz_root / "region_counts_hist.png", dpi=150)
                 plt.close()
 
+                # MD: region counts
+                try:
+                    from collections import Counter as _Counter
+                    _count_freq = _Counter(counts_all)
+                    _rows_rc = "\n".join(
+                        f"| {k} | {_count_freq[k]} |"
+                        for k in sorted(_count_freq.keys())
+                    )
+                    (viz_root / "region_counts_hist.md").write_text(f"""# Region Counts Distribution — Data Numerik
+
+| Jumlah Region per Gambar | Frekuensi (Jumlah Gambar) |
+|--------------------------|--------------------------|
+{_rows_rc}
+
+## Ringkasan
+- Total gambar diproses: {len(counts_all)}
+- Rata-rata region per gambar: {float(np.mean(counts_all)):.4f}
+- Median: {float(np.median(counts_all)):.1f}
+- Min: {min(counts_all)}, Max: {max(counts_all)}
+""", encoding="utf-8")
+                    print(f"  → Tabel MD disimpan: {viz_root / 'region_counts_hist.md'}")
+                except Exception as _e:
+                    print(f"[WARN] Gagal menyimpan region_counts_hist.md: {_e}")
+
             if scores_all:
                 plt.figure(figsize=(6, 4))
                 plt.hist(scores_all, bins=30, color="orange", alpha=0.8)
@@ -556,6 +580,30 @@ def main():
                 plt.tight_layout()
                 plt.savefig(viz_root / "region_scores_hist.png", dpi=150)
                 plt.close()
+
+                # MD: region scores
+                try:
+                    _hist_sc, _edges_sc = np.histogram(scores_all, bins=30)
+                    _rows_sc = "\n".join(
+                        f"| {_edges_sc[i]:.4f}–{_edges_sc[i+1]:.4f} | {_hist_sc[i]} |"
+                        for i in range(30)
+                    )
+                    (viz_root / "region_scores_hist.md").write_text(f"""# Region Score Distribution — Data Numerik
+
+| Rentang Skor | Frekuensi |
+|-------------|----------|
+{_rows_sc}
+
+## Ringkasan
+- Total region: {len(scores_all)}
+- Mean: {float(np.mean(scores_all)):.4f}
+- Std: {float(np.std(scores_all)):.4f}
+- Min: {float(np.min(scores_all)):.4f}
+- Max: {float(np.max(scores_all)):.4f}
+""", encoding="utf-8")
+                    print(f"  → Tabel MD disimpan: {viz_root / 'region_scores_hist.md'}")
+                except Exception as _e:
+                    print(f"[WARN] Gagal menyimpan region_scores_hist.md: {_e}")
 
             if area_ratios:
                 plt.figure(figsize=(6, 4))
@@ -568,6 +616,32 @@ def main():
                 plt.savefig(viz_root / "region_area_ratios_hist.png", dpi=150)
                 plt.close()
 
+                # MD: area ratios
+                try:
+                    _hist_ar, _edges_ar = np.histogram(area_ratios, bins=30)
+                    _rows_ar = "\n".join(
+                        f"| {_edges_ar[i]:.4f}–{_edges_ar[i+1]:.4f} | {_hist_ar[i]} |"
+                        for i in range(30)
+                    )
+                    (viz_root / "region_area_ratios_hist.md").write_text(f"""# Region Area Ratio Distribution — Data Numerik
+
+| Rentang Area Ratio (box/image) | Frekuensi |
+|-------------------------------|----------|
+{_rows_ar}
+
+## Ringkasan
+- Total region: {len(area_ratios)}
+- Mean: {float(np.mean(area_ratios)):.4f}
+- Std: {float(np.std(area_ratios)):.4f}
+- Min: {float(np.min(area_ratios)):.6f}
+- Max: {float(np.max(area_ratios)):.6f}
+
+> Area ratio mendekati 0 = region kecil (goresan pendek). Mendekati 1 = region hampir seluas gambar.
+""", encoding="utf-8")
+                    print(f"  → Tabel MD disimpan: {viz_root / 'region_area_ratios_hist.md'}")
+                except Exception as _e:
+                    print(f"[WARN] Gagal menyimpan region_area_ratios_hist.md: {_e}")
+
             if feature_norms:
                 plt.figure(figsize=(6, 4))
                 plt.hist(feature_norms, bins=30, color="purple", alpha=0.8)
@@ -578,6 +652,32 @@ def main():
                 plt.tight_layout()
                 plt.savefig(viz_root / "region_feature_norms_hist.png", dpi=150)
                 plt.close()
+
+                # MD: feature norms
+                try:
+                    _hist_fn, _edges_fn = np.histogram(feature_norms, bins=30)
+                    _rows_fn = "\n".join(
+                        f"| {_edges_fn[i]:.4f}–{_edges_fn[i+1]:.4f} | {_hist_fn[i]} |"
+                        for i in range(30)
+                    )
+                    (viz_root / "region_feature_norms_hist.md").write_text(f"""# Region Feature Norm Distribution — Data Numerik
+
+| Rentang L2 Norm Fitur | Frekuensi |
+|----------------------|----------|
+{_rows_fn}
+
+## Ringkasan
+- Total region: {len(feature_norms)}
+- Mean: {float(np.mean(feature_norms)):.4f}
+- Std: {float(np.std(feature_norms)):.4f}
+- Min: {float(np.min(feature_norms)):.4f}
+- Max: {float(np.max(feature_norms)):.4f}
+
+> Feature norm yang konsisten (std/mean kecil) menandakan fitur ResNet50 stabil di semua region.
+""", encoding="utf-8")
+                    print(f"  → Tabel MD disimpan: {viz_root / 'region_feature_norms_hist.md'}")
+                except Exception as _e:
+                    print(f"[WARN] Gagal menyimpan region_feature_norms_hist.md: {_e}")
 
             stats = {
                 "mode": "ink_bbox",

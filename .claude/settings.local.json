@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(venv/Scripts/python generate_va_label_dist.py)",
+      "Bash(/c/Users/Asus/Desktop/TA/Program/venv/Scripts/python.exe -c \"import torch; print\\('torch', torch.__version__\\); import torchvision; print\\('torchvision', torchvision.__version__\\); print\\('cuda:', torch.cuda.is_available\\(\\)\\)\")"
+    ]
+  }
+}

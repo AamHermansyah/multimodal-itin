@@ -7,11 +7,11 @@
 | 0.2500 | 0.0000 |
 | 0.3500 | 0.0000 |
 | 0.4500 | 0.0000 |
-| 0.5349 | 0.7143 |
-| 0.6581 | 0.6923 |
-| 0.7466 | 0.6400 |
-| 0.8478 | 0.6667 |
-| 0.9971 | 0.9830 |
+| 0.5482 | 0.6000 |
+| 0.6539 | 0.5000 |
+| 0.7402 | 0.5455 |
+| 0.8551 | 0.7083 |
+| 0.9976 | 0.9803 |
 
 > Diagonal sempurna: confidence == accuracy.
 > Jika Accuracy > Confidence → model under-confident. Jika Accuracy < Confidence → model over-confident.

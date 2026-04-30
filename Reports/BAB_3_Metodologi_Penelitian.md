@@ -216,9 +216,9 @@ Pada fase *Evaluation*, model dievaluasi pada himpunan dev di akhir setiap epoch
 | Parameter | Nilai |
 |---|---|
 | *Base Model* | RoBERTa-base |
-| *Learning Rate* | 2e-5 atau 0.00002 |
+| *Learning Rate* | 1e-5 |
 | *Batch Size* | 16 |
-| *Epochs* | 5 |
+| *Epochs* | 10 |
 | *Loss Function* | Persamaan (17) |
 | *CCC Weight* | 0.5 |
 | *Max Sequence Length* | 128 |
@@ -226,8 +226,9 @@ Pada fase *Evaluation*, model dievaluasi pada himpunan dev di akhir setiap epoch
 | *Weight Decay* | 0.01 |
 | *LR Scheduler* | *Linear warmup* |
 | *Normalize Labels* | False |
+| *Seed* | 42 |
 
-Pada Tabel 3.3 *Base Model* yang digunakan adalah RoBERTa-base karena kemampuannya yang lebih robust dibandingkan BERT standar pada tugas regresi teks afektif. *Learning Rate* ditetapkan pada nilai 2e-5, yang merupakan nilai umum untuk fine-tuning model berbasis transformer agar bobot pretrained tidak mengalami perubahan terlalu drastis selama pelatihan. *Batch Size* sebesar 16 dipilih dengan mempertimbangkan keterbatasan memori GPU RTX 3050 sekaligus memberikan estimasi gradien yang cukup stabil per iterasi. Jumlah *Epochs* sebesar 5 dianggap memadai untuk tugas regresi pada EmoBank mengingat ukuran dataset yang relatif besar yaitu 10.000 kalimat sehingga risiko underfitting dapat dihindari tanpa memperpanjang waktu komputasi secara berlebihan. *Loss Function* menggunakan Persamaan (17) dengan nilai $\alpha$ sebagai *CCC Weight* sebesar 0.5, artinya kontribusi CCC dan MSE dalam total loss dibobotkan secara seimbang. Strategi ini memastikan model mengoptimalkan ketepatan nilai absolut (MSE) sekaligus kesesuaian distribusi prediksi terhadap target (CCC) secara proporsional. *Max Sequence Length* sebesar 128 token sangat cukup dalam merepresentasikan hampir seluruh kalimat pada EmoBank tanpa membuang terlalu banyak konteks. Kemudian, *Optimizer* AdamW digunakan dengan *Weight Decay* sebesar 0.01 yang terintegrasi langsung membantu mencegah overfitting secara lebih efektif dibandingkan Adam standar. *LR Scheduler* disini menggunakan strategi *linear warmup* yang menaikan learning rate secara bertahap dari nilai kecil di awal pelatihan hingga nilai target kemudian secara linear menurunkannya kembali sehingga model memiliki fase adaptasi yang stabil sebelum memasuki pembelajaran penuh. Terakhir, opsi mematikan Normalize Labels dipertahankan untuk mengunci representasi emosi pada rentang Circumplex aslinya sehingga dapat memastikan sinyal prediksi tersebut tidak terkompresi terlalu kecil ketika disalurkan sebagai fitur masukan tambahan bagi mekanisme lintas-modal ITIN.
+Pada Tabel 3.3, *Base Model* yang digunakan adalah RoBERTa-base karena kemampuannya yang lebih robust dibandingkan BERT standar pada tugas regresi teks afektif. *Learning Rate* ditetapkan pada nilai 1e-5 yang lebih konservatif dibandingkan nilai umum fine-tuning transformer agar bobot pretrained RoBERTa tidak mengalami perubahan terlalu drastis dan proses konvergensi berlangsung lebih stabil. *Batch Size* sebesar 16 dipilih dengan mempertimbangkan keterbatasan memori GPU RTX 3050 sekaligus memberikan estimasi gradien yang cukup stabil per iterasi. Jumlah *Epochs* sebesar 10 dipilih berdasarkan hasil eksperimen yang menunjukkan bahwa dengan learning rate sekecil 1e-5, model membutuhkan lebih banyak iterasi untuk mencapai konvergensi optimal dibandingkan learning rate yang lebih besar. *Loss Function* menggunakan Persamaan (17) dengan nilai $\alpha$ sebagai *CCC Weight* sebesar 0.5, artinya kontribusi CCC dan MSE dalam total loss dibobotkan secara seimbang. Strategi ini memastikan model mengoptimalkan ketepatan nilai absolut (MSE) sekaligus kesesuaian distribusi prediksi terhadap target (CCC) secara proporsional. *Max Sequence Length* sebesar 128 token sangat cukup dalam merepresentasikan hampir seluruh kalimat pada EmoBank tanpa membuang terlalu banyak konteks. *Optimizer* AdamW digunakan dengan *Weight Decay* sebesar 0.01 yang terintegrasi langsung membantu mencegah overfitting secara lebih efektif dibandingkan Adam standar. *LR Scheduler* menggunakan strategi *linear warmup* yang menaikkan learning rate secara bertahap dari nilai kecil di awal pelatihan hingga nilai target kemudian secara linear menurunkannya kembali sehingga model memiliki fase adaptasi yang stabil sebelum memasuki pembelajaran penuh. Opsi mematikan Normalize Labels dipertahankan untuk mengunci representasi emosi pada rentang Circumplex aslinya sehingga sinyal prediksi tidak terkompresi terlalu kecil ketika disalurkan sebagai fitur masukan pada ITIN. Terakhir, *Seed* ditetapkan pada nilai 42 untuk memastikan reproducibility eksperimen sehingga hasil pelatihan dapat direplikasi secara konsisten.
 
 ### Evaluasi Model
 
@@ -314,7 +315,8 @@ flowchart TB
         
         REGION --> FEAT_R["Region Features [K × 2048]"]
         GLOBAL --> FEAT_G["Global Features [512]"]
-        BERT --> FEAT_T["Text Features [T × 1024]"]
+        BERT --> FEAT_T["Text Tokens [T × 1024]"]
+        BERT --> FEAT_TC["Text Context [B × 1024]\n(Mean Pooling)"]
         VA_REG --> FEAT_VA["VA Features [64]"]
     end
     
@@ -331,6 +333,7 @@ flowchart TB
         FEAT_VA --> BA
         
         OUT_T --> BB["Branch B: [fused_txt, txt_ctx, va]\n1024+1024+64 = 2112"]
+        FEAT_TC --> BB
         FEAT_VA --> BB
         
         BA --> WF["0.7 × Logits_A + 0.3 × Logits_B"]
@@ -464,26 +467,36 @@ Encoding teks menggunakan arsitektur **BERT** (Devlin et al., 2019) yang dikombi
 
 ```mermaid
 flowchart TB
-    subgraph BERT ["BERT Layer"]
-        A["input_ids [B, T]"] --> B["BERT-base\n(frozen)"]
-        C["attention_mask [B, T]"] --> B
-        B --> D["last_hidden_state\n[B, T, 768]"]
+    TXT_IN[/"Teks Deskripsi"/]
+
+    subgraph BranchA ["Cabang 1: BERT + BiGRU"]
+        TOK["Tokenizer\n→ input_ids, attention_mask\n[B, T]"]
+        TOK --> BERT_B["BERT-base\n(frozen)"]
+        BERT_B --> D["last_hidden_state\n[B, T, 768]"]
         D --> DROP["Dropout"]
+        DROP --> GRU["BiGRU\n(hidden=1024, bidirectional)"]
+        GRU --> AVG["Avg(Forward + Backward)\n[B, T, 1024]"]
+        AVG --> E["Text Tokens\n[B, T, 1024]"]
+        AVG --> J["Mean Pooling\n→ Text Context\n[B, 1024]"]
     end
 
-    subgraph GRU ["BiGRU Layer"]
-        DROP --> F["BiGRU\n(hidden=1024,\nbidirectional)"]
-        F --> G["Avg(Forward + Backward)\n→ Token Features\n[B, T, 1024]"]
-        G --> E["Word Features\n[B, T, 1024]"]
-        G --> J["Mean Pooling\n→ Text Context\n[B, 1024]"]
+    subgraph BranchB ["Cabang 2: VA Regressor"]
+        ROBERTA["VA Values\n[B, 2]\n(Valence, Arousal)"]
+        ROBERTA --> VA_LIN["Linear + ReLU + Dropout(0.1)\n(2 → 64)"]
+        VA_LIN --> VA_FEAT["VA Features\n[B, 64]"]
     end
+
+    TXT_IN --> TOK
+    TXT_IN --> ROBERTA
 ```
 
 **[Gambar 3.6 Arsitektur Modul Ekstraksi Fitur Teks]**
 
-Pada Gambar 3.6, modul ekstraksi fitur teks terdiri dari dua sub-modul yang bekerja secara berurutan. Pada sub-modul **BERT Layer**, `input_ids` dan `attention_mask` diumpankan ke BERT-base yang bobotnya dibekukan (*frozen*) selama pelatihan ITIN agar representasi pretrained tidak berubah. Output BERT berupa `last_hidden_state` berdimensi `[B, T, 768]` kemudian dilewatkan melalui lapisan **Dropout** sebelum diteruskan ke BiGRU, berfungsi sebagai regularisasi antara dua encoder yang berbeda.
+Modul ekstraksi fitur teks terdiri dari dua cabang yang berjalan secara paralel, keduanya menerima **Teks Deskripsi** yang sama sebagai masukan sebagaimana diilustrasikan pada Gambar 3.6.
 
-Pada sub-modul **BiGRU Layer**, hidden states dari Dropout diproses oleh BiGRU bidireksional dengan `hidden_size=1024`. BiGRU menghasilkan dua set hidden states: arah maju (*forward*) dan arah mundur (*backward*), masing-masing berdimensi `[B, T, 1024]`. Keduanya kemudian dirata-ratakan elemen per elemen menghasilkan **Token Features** berdimensi `[B, T, 1024]` yang merepresentasikan setiap token dengan konteks dua arah. Token features ini digunakan pada modul GatedFusionNew untuk alignment lintas modal. Secara paralel, **Mean Pooling** diterapkan pada dimensi waktu (T) dari token features untuk menghasilkan **Text Context** berdimensi `[B, 1024]` sebagai representasi kalimat secara keseluruhan yang digunakan pada cabang klasifikasi tekstual.
+Cabang pertama merupakan jalur **VA Regressor** yang menerima **VA Values** berdimensi `[B, 2]` berupa nilai *Valence* dan *Arousal* yang telah di-*precompute* sebelumnya menggunakan model VA Regressor berbasis RoBERTa pada Tahap 2. Nilai dua dimensi ini kemudian diproyeksikan melalui rangkaian **Linear Layer**, **ReLU**, dan **Dropout** (p=0.1) untuk mengekspansi dimensinya dari 2 menjadi 64, menghasilkan **VA Features** berdimensi `[B, 64]`. Ekspansi dimensi ini diperlukan agar fitur VA memiliki kapasitas representasi yang proporsional sebelum digabungkan dengan fitur modalitas lain pada Dual-Branch Classifier.
+
+Cabang kedua merupakan jalur **BERT + BiGRU** di mana teks deskripsi terlebih dahulu diubah ke representasi numerik melalui **Tokenizer** yang menghasilkan `input_ids` dan `attention_mask` berdimensi `[B, T]`. Kedua tensor ini diumpankan ke **BERT-base** yang bobotnya dibekukan (*frozen*) selama pelatihan ITIN agar representasi *pretrained* tidak berubah. Output BERT berupa `last_hidden_state` berdimensi `[B, T, 768]` kemudian dilewatkan melalui lapisan **Dropout** sebagai regularisasi sebelum diteruskan ke **BiGRU** bidireksional dengan `hidden_size=1024`. BiGRU menghasilkan dua set hidden states arah maju (*forward*) dan arah mundur (*backward*) yang kemudian dirata-ratakan elemen per elemen menjadi representasi berdimensi `[B, T, 1024]`. Dari representasi ini dihasilkan dua output secara paralel, yaitu **Text Tokens** berdimensi `[B, T, 1024]` yang mempertahankan representasi per token untuk digunakan pada modul GatedFusionNew dalam proses alignment lintas modal, serta **Text Context** berdimensi `[B, 1024]` yang diperoleh melalui *mean pooling* pada dimensi waktu T sebagai representasi global kalimat yang digunakan pada Branch B Dual-Branch Classifier.
 
 **E. Modul Cross-Modal Interaction dan Gated Fusion**
 
@@ -615,19 +628,25 @@ Konfigurasi hyperparameter pelatihan ITIN disajikan pada Tabel 3.10.
 
 | Parameter | Nilai |
 |-----------|-------|
-| Learning Rate | 1e-3 |
+| Learning Rate | 1e-4 |
 | Batch Size | 16 |
-| Epochs | 10 |
+| Epochs | 29 |
 | Weight Decay | 1e-5 |
-| Dropout | 0.1 |
+| Dropout | 0.2 |
+| `val_ratio` | 0.15 |
 | Loss Function | Cross-Entropy Loss |
 | `img_dim` | 2048 |
 | `embed_size` | 1024 |
 | `hidden_dim` | 1024 |
 | Optimizer | AdamW (Loshchilov & Hutter, 2019) |
 | Scheduler | StepLR (gamma=0.1, step=10) |
+| Seed | 42 |
+| `k_regions` | 36 |
+| `freeze_bert` | True |
+| `use_va` | True |
+| `va_proj_dim` | 64 |
 
-Pada Tabel 3.10, *Learning Rate* ditetapkan pada 1e-3 yang lebih besar dibandingkan pelatihan VA Regressor (2e-5) karena lapisan-lapisan ITIN diinisialisasi secara acak dan perlu konvergensi lebih cepat, sementara bobot BERT pada modul teks tetap dibekukan (*frozen*) sehingga tidak memerlukan learning rate kecil untuk fine-tuning. *Batch Size* sebesar 16 dipilih dengan pertimbangan kapasitas memori GPU yang tersedia. Jumlah *Epochs* sebesar 10 memberikan cukup iterasi bagi model multimodal yang lebih kompleks untuk belajar merepresentasikan interaksi lintas tiga modalitas secara optimal. *Weight Decay* sebesar 1e-5 dan *Dropout* sebesar 0.1 diterapkan secara bersamaan sebagai mekanisme regularisasi ganda untuk mencegah overfitting pada data latih KIDO yang berjumlah terbatas. Parameter `img_dim` sebesar 2048 sesuai dengan dimensi output ResNet50 per region sebelum proyeksi, `embed_size` sebesar 1024 menentukan dimensi ruang embedding bersama yang digunakan di seluruh modul fusi, dan `hidden_dim` sebesar 1024 merupakan dimensi hidden state BiGRU yang konsisten dengan `embed_size` agar operasi alignment dapat dilakukan tanpa mismatch dimensi. *Optimizer* AdamW (Loshchilov & Hutter, 2019) dipilih karena penanganan weight decay yang lebih tepat dibandingkan Adam standar. *Scheduler* StepLR dengan `gamma=0.1` dan `step=10` akan menurunkan learning rate sebesar 10 kali lipat setelah setiap 10 epoch, memastikan model dapat melakukan penyesuaian halus pada akhir pelatihan setelah konvergensi awal tercapai. Checkpoint dengan akurasi validasi tertinggi disimpan sebagai model terbaik yang akan digunakan pada Tahap 4.
+Pada Tabel 3.10, *Learning Rate* ditetapkan pada 1e-4 berdasarkan hasil eksperimen yang menunjukkan bahwa nilai ini memberikan keseimbangan optimal antara kecepatan konvergensi dan stabilitas pelatihan pada arsitektur multimodal ITIN. Nilai ini lebih besar dibandingkan pelatihan VA Regressor (1e-5) karena lapisan-lapisan ITIN diinisialisasi secara acak sehingga membutuhkan learning rate yang lebih besar, namun tetap lebih kecil dari nilai umum (1e-3) untuk menghindari divergensi mengingat kompleksitas arsitektur tiga modalitas. *Batch Size* sebesar 16 dipilih dengan pertimbangan kapasitas memori GPU yang tersedia. Jumlah *Epochs* sebesar 29 ditentukan berdasarkan hasil eksperimen di mana model mencapai konvergensi optimal pada rentang epoch tersebut, dengan checkpoint terbaik dipilih berdasarkan akurasi validasi tertinggi selama proses pelatihan. *Weight Decay* sebesar 1e-5 dan *Dropout* sebesar 0.2 diterapkan secara bersamaan sebagai mekanisme regularisasi ganda untuk mencegah overfitting pada data latih KIDO yang berjumlah terbatas, di mana nilai dropout 0.2 dipilih lebih tinggi dari nilai default karena dataset yang kecil memerlukan regularisasi yang lebih agresif. Parameter `val_ratio` sebesar 0.15 berarti 15% dari data latih disisihkan sebagai himpunan validasi untuk memantau performa model selama pelatihan dan memilih checkpoint terbaik. Parameter `img_dim` sebesar 2048 sesuai dengan dimensi output ResNet50 per region sebelum proyeksi, `embed_size` sebesar 1024 menentukan dimensi ruang embedding bersama yang digunakan di seluruh modul fusi, dan `hidden_dim` sebesar 1024 merupakan dimensi hidden state BiGRU yang konsisten dengan `embed_size` agar operasi alignment dapat dilakukan tanpa mismatch dimensi. *Optimizer* AdamW (Loshchilov & Hutter, 2019) dipilih karena penanganan weight decay yang lebih tepat dibandingkan Adam standar. *Scheduler* StepLR dengan `gamma=0.1` dan `step=10` akan menurunkan learning rate sebesar 10 kali lipat setiap 10 epoch sehingga pada epoch ke-10 dan ke-20 model melakukan penyesuaian halus setelah fase konvergensi awal. *Seed* ditetapkan pada nilai 42 untuk memastikan reproducibility seluruh proses pelatihan mulai dari inisialisasi bobot hingga pembagian data validasi. Parameter `k_regions` sebesar 36 menentukan jumlah slot region per gambar yang diekstraksi oleh Ink-Based Region Detection; slot yang tidak terisi oleh region aktual diisi dengan *zero-padding* agar setiap sampel memiliki dimensi masukan visual yang seragam pada setiap *batch*. Parameter `freeze_bert` yang ditetapkan pada nilai *True* membekukan seluruh bobot encoder BERT-base sehingga hanya lapisan BiGRU, proyeksi VA, komponen GatedFusion, dan *classifier* yang diperbarui selama pelatihan; keputusan ini mengurangi jumlah parameter yang dioptimasi secara signifikan dan mencegah *catastrophic forgetting* pada representasi bahasa *pretrained* yang sudah kaya. Parameter `use_va` yang ditetapkan pada nilai *True* mengaktifkan jalur fitur VA dalam model sehingga nilai *Valence* dan *Arousal* dari VA Regressor diintegrasikan ke dalam representasi multimodal ITIN; nilai *False* digunakan pada skenario ablasi untuk mengukur kontribusi komponen tersebut secara independen. Parameter `va_proj_dim` sebesar 64 menentukan dimensi keluaran proyeksi linear dari vektor VA berdimensi 2 ke dalam ruang fitur yang lebih ekspresif melalui lapisan *Linear-ReLU-Dropout* sebelum vektor tersebut digabungkan dengan fitur teks dan visual. Checkpoint dengan akurasi validasi tertinggi disimpan sebagai model terbaik yang akan digunakan pada Tahap 4.
 
 ---
 
@@ -635,7 +654,7 @@ Pada Tabel 3.10, *Learning Rate* ditetapkan pada 1e-3 yang lebih besar dibanding
 
 ### Pengujian Model
 
-Pengujian dilakukan menggunakan himpunan data uji (15% dari dataset KIDO) yang tidak pernah terlihat selama pelatihan. Evaluasi performa model secara kuantitatif menggunakan rangkaian metrik sebagaimana dirangkum pada Tabel 3.11.
+Pengujian dilakukan menggunakan himpunan data uji sebanyak 1.632 sampel yang telah ditetapkan oleh penyedia dataset KIDO dan tidak pernah terlihat selama pelatihan maupun pemilihan *checkpoint*. Himpunan ini berbeda dari himpunan validasi (15% dari data latih yang disisihkan via `val_ratio=0.15`) — validasi digunakan selama pelatihan untuk memantau konvergensi, sedangkan himpunan uji hanya digunakan sekali untuk pelaporan performa final. Evaluasi performa model secara kuantitatif menggunakan rangkaian metrik sebagaimana dirangkum pada Tabel 3.11.
 
 **Tabel 3.11 Metrik Evaluasi**
 

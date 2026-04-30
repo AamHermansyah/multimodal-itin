@@ -60,6 +60,7 @@ Untuk menjaga fokus dan kelayakan penelitian, ditetapkan batasan-batasan sebagai
 3. Fitur *Valence-Arousal* diekstrak menggunakan model eksternal yang telah dilatih pada korpus emosi standar yaitu EmoBank (Buechel & Hahn, 2017).
 4. Evaluasi performa model dilakukan menggunakan metrik standar berupa akurasi, presisi, recall, dan skor F1 pada subset data uji sebesar 15% (Çiftçi dkk., 2025).
 5. Populasi target dan sampel data yang mendasari hasil validasi hanya mempresentasikan individu pembuat coretan yang berada direntang populasi uji anak usia 6-14 tahun sesuai rekam jejak bawaan dataset (Çiftçi dkk., 2025).
+6. Penelitian ini tidak mempertimbangkan spektrum warna sebagai fitur analisis emosi karena ekstraksi fitur visual dilakukan melalui pendekatan berbasis region (Zhu dkk., 2022).
 
 ---
 

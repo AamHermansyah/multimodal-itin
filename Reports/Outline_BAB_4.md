@@ -20,7 +20,7 @@ Menyajikan bukti kuantitatif dari hasil preprocessing sebelum menyentuh training
 
 ### 4.2.1 Statistik Dataset KIDO Setelah Preprocessing
 
-- Jumlah sampel train/val/test setelah split 75:10:15, distribusi kelas Happy vs Sad.
+- Jumlah sampel train/val/test: data train dan test sudah ditetapkan oleh dataset KIDO (9.228 train / 1.632 test), kemudian dari data train disisihkan 15% (`val_ratio=0.15`) sebagai data validasi (~7.844 train / ~1.384 val / 1.632 test). Distribusi kelas Happy vs Sad per split.
 - Distribusi panjang teks refleksi (rata-rata token setelah tokenisasi BERT).
 - Distribusi ukuran gambar dan jumlah region yang terdeteksi per gambar.
 
@@ -34,7 +34,6 @@ Menyajikan bukti kuantitatif dari hasil preprocessing sebelum menyentuh training
 ### 4.2.3 Statistik Dataset EmoBank
 
 - Distribusi nilai Valence dan Arousal pada split train/dev/test.
-- Visualisasi histogram/scatter sebelum dan sesudah normalisasi.
 
 ---
 
@@ -73,7 +72,7 @@ Menyajikan perilaku pelatihan model inti.
 
 - Grafik loss train vs validasi per epoch.
 - Grafik akurasi train vs validasi per epoch.
-- Identifikasi tanda-tanda overfitting/underfitting dan respon regularisasi (dropout 0.1, weight decay 1e-5).
+- Identifikasi tanda-tanda overfitting/underfitting dan respon regularisasi (dropout 0.2, weight decay 1e-5).
 
 ### 4.4.2 Proses Pemilihan Best Checkpoint
 
@@ -163,11 +162,6 @@ Memperkuat interpretasi kuantitatif dengan visualisasi.
 - Analisis pola kesalahan: kasus ambiguitas, bias visual, atau konflik lintas-modal.
 - Contoh kasus menarik: prediksi `11.jpg` ("Two women are blushing because of one man" → Sadness walau VA Excited) — membahas konflik semantik-afektif.
 
-### 4.7.3 Interpretasi Cross-Modal Interaction
-
-- Visualisasi *attention map* antara token teks dan region gambar (jika tersedia).
-- Bukti bahwa mekanisme GatedFusionNew mampu menyelaraskan pesan emosional (menjawab RQ 3).
-
 ---
 
 ## 4.8 Diskusi dan Pembahasan
@@ -213,11 +207,6 @@ Bukti luaran tambahan dari Tahap 4 metodologi.
 
 - Tabel ringkasan 12 sampel dari folder `Dataset/Predict/`: file, teks, prediksi, confidence, VA, label emosi 8-kelas.
 - Highlight kasus menarik: prediksi konsisten (`1.jpg`, `2.jpg`) dan kasus ambigu (`11.jpg`).
-
-### 4.9.3 Kinerja Inferensi
-
-- Rata-rata *inference time* per request (end-to-end).
-- Waktu cold-start dan latensi setelah caching model.
 
 ---
 

@@ -1,0 +1,30 @@
+======================================================================
+ITIN Baseline Skenario 1 — Evaluation Results (TEST SET)
+Arsitektur : ITIN Klasik (Zhu et al., 2022)
+Detector   : Faster R-CNN + ResNet101 FPN (torchvision)
+Regions    : m=2 (paper Fig. 5)
+Lambda     : 0.2 (paper Fig. 6)
+Optimizer  : Adam (paper §IV.B)
+======================================================================
+
+Classification Report:
+----------------------------------------------------------------------
+              precision    recall  f1-score   support
+
+   Happiness     0.9393    0.9853    0.9617       816
+     Sadness     0.9845    0.9363    0.9598       816
+
+    accuracy                         0.9608      1632
+   macro avg     0.9619    0.9608    0.9608      1632
+weighted avg     0.9619    0.9608    0.9608      1632
+
+----------------------------------------------------------------------
+
+Summary Metrics:
+  - Accuracy:          0.9608
+  - F1 (Macro):        0.9608
+  - F1 (Weighted):     0.9608
+  - Precision (Macro): 0.9619
+  - Recall (Macro):    0.9608
+  - ECE:               0.0194
+======================================================================

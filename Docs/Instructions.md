@@ -1,6 +1,8 @@
-# ITIN Multimodal Emotion Classifier
+# ITIN Multimodal Emotion Classifier — Pipeline Full Model (Skenario 6)
 
-Dokumen ini berisi urutan instruksi yang benar untuk menjalankan pipeline end-to-end.
+Dokumen ini berisi urutan instruksi untuk menjalankan pipeline Full Model (Skenario 6).
+
+> **Ablation Study Skenario 1 (Baseline):** lihat `Docs/Instructions_Ablation_Skenario_1.md`
 
 Catatan PowerShell: gunakan backtick `` ` `` di akhir baris jika ingin multi-line.
 
@@ -96,6 +98,8 @@ python predict.py --viz --viz_dir "./Dataset/Predict/Visuals" --viz_samples 12 `
   --va_model_dir "./Dataset/Checkpoints/va_regressor" --va_stats "./Dataset/VA/va_summary.json" `
   --backbone resnet50 --k 36
 ```
+
+---
 
 ## 9) Menjalankan FastAPI Server (untuk Frontend)
 

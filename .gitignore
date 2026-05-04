@@ -17,5 +17,6 @@ __pycache__/
 # Dataset folders (ignore large/raw data)
 # =====================
 Dataset/Bottom/
+Dataset/Bottom_Baseline/
 Dataset/Images/
 Dataset/Checkpoints/

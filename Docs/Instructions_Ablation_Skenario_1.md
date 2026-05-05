@@ -119,9 +119,9 @@ print('VA check OK: va_proj tidak ada di baseline model.')
 
 ```powershell
 python train_itin_baseline.py --dataset_dir "./Dataset" `
-  --epochs 20 --batch_size 16 --lr 1e-3 --weight_decay 1e-5 `
+  --epochs 20 --batch_size 16 --lr 1e-4 --weight_decay 1e-5 `
   --m_regions 2 --img_dim 2048 --lam 0.2 --k_proj 256 `
-  --val_ratio 0.111 --freeze_bert --dropout 0.1 --max_grad_norm 1.0 `
+  --val_ratio 0.15 --freeze_bert --dropout 0.2 --max_grad_norm 1.0 `
   --seed 42
 ```
 

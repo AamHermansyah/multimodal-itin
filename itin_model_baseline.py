@@ -143,9 +143,7 @@ class ITINFusionClassic(nn.Module):
         A = torch.bmm(proj_r, proj_t.transpose(1, 2))         # [B, m, n]
 
         # Eq. 6: normalize dengan sqrt(k_proj)
-        # Cast ke float32 sebelum softmax: fp16 exp() overflow untuk input >~11,
-        # sedangkan A bisa besar karena region features tidak di-L2-normalize (sesuai baseline spec).
-        A_tilde = F.softmax((A / math.sqrt(self.k_proj)).float(), dim=-1).to(A.dtype)  # [B, m, n]
+        A_tilde = F.softmax(A / math.sqrt(self.k_proj), dim=-1)  # [B, m, n]
 
         # Eq. 7: U_i = Σ_j (A_tilde_ij * w_j) — agregasi fitur kata per region
         U = torch.bmm(A_tilde, W)                             # [B, m, d]

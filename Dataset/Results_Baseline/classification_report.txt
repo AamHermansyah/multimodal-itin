@@ -11,20 +11,20 @@ Classification Report:
 ----------------------------------------------------------------------
               precision    recall  f1-score   support
 
-   Happiness     0.9686    0.9816    0.9750       816
-     Sadness     0.9814    0.9681    0.9747       816
+   Happiness     0.9750    0.9547    0.9647       816
+     Sadness     0.9556    0.9755    0.9654       816
 
-    accuracy                         0.9749      1632
-   macro avg     0.9750    0.9749    0.9749      1632
-weighted avg     0.9750    0.9749    0.9749      1632
+    accuracy                         0.9651      1632
+   macro avg     0.9653    0.9651    0.9651      1632
+weighted avg     0.9653    0.9651    0.9651      1632
 
 ----------------------------------------------------------------------
 
 Summary Metrics:
-  - Accuracy:          0.9749
-  - F1 (Macro):        0.9749
-  - F1 (Weighted):     0.9749
-  - Precision (Macro): 0.9750
-  - Recall (Macro):    0.9749
-  - ECE:               0.0195
+  - Accuracy:          0.9651
+  - F1 (Macro):        0.9651
+  - F1 (Weighted):     0.9651
+  - Precision (Macro): 0.9653
+  - Recall (Macro):    0.9651
+  - ECE:               0.0135
 ======================================================================

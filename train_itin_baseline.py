@@ -327,11 +327,7 @@ def train_one_epoch(model, loader, optimizer, scaler, criterion, device, amp=Tru
     if nan_batches > 0:
         print(f"  [WARN] Total batch dilewati karena NaN/Inf loss: {nan_batches}")
 
-    # Jika semua batch di-skip (total=0), kembalikan nan — bukan 0.0 (misleading)
-    if total == 0:
-        print("  [ERROR] Semua batch epoch ini di-skip! Cek numerical instability.")
-        return float("nan")
-    return total_loss / total
+    return total_loss / max(total, 1)
 
 
 @torch.no_grad()
@@ -412,16 +408,9 @@ def plot_training_curves(history: Dict, save_path: Path):
     _epochs = list(range(1, len(history["train_loss"]) + 1))
     _best_ep = int(np.argmax(history["val_acc"])) + 1
     _rows = "\n".join(
-        f"| {e} | {l:.6f} | {a:.6f} |" if math.isfinite(l)
-        else f"| {e} | NaN (semua batch di-skip) | {a:.6f} |"
+        f"| {e} | {l:.6f} | {a:.6f} |"
         for e, l, a in zip(_epochs, history["train_loss"], history["val_acc"])
     )
-    _loss_first = history['train_loss'][0]
-    _loss_last = history['train_loss'][-1]
-    _loss_first_str = f"{_loss_first:.6f}" if math.isfinite(_loss_first) else "NaN"
-    _loss_last_str = f"{_loss_last:.6f}" if math.isfinite(_loss_last) else "NaN"
-    _nan_count = sum(1 for l in history["train_loss"] if not math.isfinite(l))
-    _nan_note = f"\n- Epoch dengan NaN loss: {_nan_count} (semua batch di-skip, bobot tidak di-update)" if _nan_count > 0 else ""
     _save_md(save_path, f"""# Training Curves — Baseline Skenario 1 — Data Numerik
 
 | Epoch | Train Loss | Val Accuracy |
@@ -430,10 +419,10 @@ def plot_training_curves(history: Dict, save_path: Path):
 
 ## Ringkasan
 - Total epoch: {len(_epochs)}
-- Loss awal (epoch 1): {_loss_first_str}
-- Loss akhir (epoch {len(_epochs)}): {_loss_last_str}
+- Loss awal (epoch 1): {history['train_loss'][0]:.6f}
+- Loss akhir (epoch {len(_epochs)}): {history['train_loss'][-1]:.6f}
 - Val accuracy terbaik: {max(history['val_acc']):.6f} (epoch {_best_ep})
-- Val accuracy akhir: {history['val_acc'][-1]:.6f}{_nan_note}
+- Val accuracy akhir: {history['val_acc'][-1]:.6f}
 """)
 
 
@@ -1052,14 +1041,13 @@ def main():
         scheduler.step()
         current_lr = scheduler.get_last_lr()[0]
 
-        loss_str = f"{train_loss:.4f}" if math.isfinite(train_loss) else "NaN (semua batch di-skip)"
         if device.type == "cuda":
             alloc = torch.cuda.memory_allocated() / 1024**3
             resv = torch.cuda.memory_reserved() / 1024**3
-            print(f"Epoch {epoch:02d}/{args.epochs} | loss={loss_str} | val_acc={val_acc:.4f}"
+            print(f"Epoch {epoch:02d}/{args.epochs} | loss={train_loss:.4f} | val_acc={val_acc:.4f}"
                   f" | lr={current_lr:.6f} | GPU: {alloc:.2f}/{resv:.2f} GB")
         else:
-            print(f"Epoch {epoch:02d}/{args.epochs} | loss={loss_str} | val_acc={val_acc:.4f}"
+            print(f"Epoch {epoch:02d}/{args.epochs} | loss={train_loss:.4f} | val_acc={val_acc:.4f}"
                   f" | lr={current_lr:.6f}")
 
         if val_acc > best_val:

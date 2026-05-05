@@ -1,0 +1,29 @@
+======================================================================
+ITIN Ablation Study — Skenario 5 — Evaluation Results (TEST SET)
+Nama       : + Residual + SummaryAttn
+Deskripsi  : ITIN Baseline + Residual connection + SummaryAttn sequence reduction
+Region     : ink-based OpenCV (Bottom/, k=36)
+Optimizer  : Adam
+======================================================================
+
+Classification Report:
+----------------------------------------------------------------------
+              precision    recall  f1-score   support
+
+   Happiness     0.9523    0.9779    0.9649       816
+     Sadness     0.9773    0.9510    0.9640       816
+
+    accuracy                         0.9645      1632
+   macro avg     0.9648    0.9645    0.9645      1632
+weighted avg     0.9648    0.9645    0.9645      1632
+
+----------------------------------------------------------------------
+
+Summary Metrics:
+  - Accuracy:          0.9645
+  - F1 (Macro):        0.9645
+  - F1 (Weighted):     0.9645
+  - Precision (Macro): 0.9648
+  - Recall (Macro):    0.9645
+  - ECE:               0.0274
+======================================================================

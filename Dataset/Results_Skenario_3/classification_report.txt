@@ -1,0 +1,29 @@
+======================================================================
+ITIN Ablation Study — Skenario 3 — Evaluation Results (TEST SET)
+Nama       : + Two-Stage Attention
+Deskripsi  : ITIN Baseline + Two-stage QKV cross-attention (avg pooling reduction)
+Region     : ink-based OpenCV (Bottom/, k=36)
+Optimizer  : Adam
+======================================================================
+
+Classification Report:
+----------------------------------------------------------------------
+              precision    recall  f1-score   support
+
+   Happiness     0.9599    0.9669    0.9634       816
+     Sadness     0.9667    0.9596    0.9631       816
+
+    accuracy                         0.9632      1632
+   macro avg     0.9633    0.9632    0.9632      1632
+weighted avg     0.9633    0.9632    0.9632      1632
+
+----------------------------------------------------------------------
+
+Summary Metrics:
+  - Accuracy:          0.9632
+  - F1 (Macro):        0.9632
+  - F1 (Weighted):     0.9632
+  - Precision (Macro): 0.9633
+  - Recall (Macro):    0.9632
+  - ECE:               0.0171
+======================================================================

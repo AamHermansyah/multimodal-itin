@@ -133,7 +133,7 @@ def hist_by_class(ax, values_by_class: Dict[str, List[int]], bins: int,
             ax.text(i, len(vals) + 5, str(len(vals)), ha="center", va="bottom", fontsize=9)
         ax.set_xticks(x)
         ax.set_xticklabels(list(values_by_class.keys()), fontsize=10)
-        ax.set_xlabel(f"{xlabel} (semua sampel = {unique_val})", fontsize=10)
+        ax.set_xlabel(f"{xlabel} (all samples = {unique_val})", fontsize=10)
     else:
         bin_edges = np.linspace(v_min, v_max, bins + 1)
         for cls, vals in values_by_class.items():
@@ -143,7 +143,7 @@ def hist_by_class(ax, values_by_class: Dict[str, List[int]], bins: int,
         ax.set_xlabel(xlabel, fontsize=10)
         ax.legend(fontsize=9)
 
-    ax.set_ylabel("Jumlah Sampel", fontsize=10)
+    ax.set_ylabel("Number of Samples", fontsize=10)
     ax.set_title(title, fontsize=11, fontweight="bold")
     ax.yaxis.set_major_locator(ticker.MaxNLocator(integer=True))
     ax.grid(axis="y", linestyle="--", alpha=0.4)
@@ -219,13 +219,13 @@ def main() -> None:
                 alpha=0.85, edgecolor="white", linewidth=0.4)
         ax.set_title(cls, fontsize=11, fontweight="bold",
                      color=COLORS.get(cls, "#6B7280"))
-        ax.set_xlabel("Panjang Token (tokenisasi BERT, max=100)", fontsize=9)
+        ax.set_xlabel("Token Length (BERT tokenization, max=100)", fontsize=9)
         ax.yaxis.set_major_locator(ticker.MaxNLocator(integer=True))
         ax.grid(axis="y", linestyle="--", alpha=0.4)
         ax.spines[["top", "right"]].set_visible(False)
 
-    axes[0].set_ylabel("Jumlah Sampel", fontsize=10)
-    fig.suptitle("Distribusi Panjang Token Teks per Kelas", fontsize=12, fontweight="bold")
+    axes[0].set_ylabel("Number of Samples", fontsize=10)
+    fig.suptitle("Text Token Length Distribution per Class", fontsize=12, fontweight="bold")
     fig.tight_layout()
     fig.savefig(results_dir / "kido_text_length.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
@@ -243,13 +243,13 @@ def main() -> None:
                 alpha=0.85, edgecolor="white", linewidth=0.4)
         ax.set_title(cls, fontsize=11, fontweight="bold",
                      color=COLORS.get(cls, "#6B7280"))
-        ax.set_xlabel("Jumlah Region Aktual per Gambar (setelah padding dikeluarkan)", fontsize=9)
+        ax.set_xlabel("Actual Region Count per Image (after removing padding)", fontsize=9)
         ax.yaxis.set_major_locator(ticker.MaxNLocator(integer=True))
         ax.grid(axis="y", linestyle="--", alpha=0.4)
         ax.spines[["top", "right"]].set_visible(False)
 
-    axes[0].set_ylabel("Jumlah Sampel", fontsize=10)
-    fig.suptitle("Distribusi Jumlah Region Aktual per Gambar per Kelas\n(K=36 dengan zero-padding untuk yang kurang dari 36)",
+    axes[0].set_ylabel("Number of Samples", fontsize=10)
+    fig.suptitle("Actual Region Count Distribution per Image per Class\n(K=36 with zero-padding for images with fewer than 36 regions)",
                  fontsize=11, fontweight="bold")
     fig.tight_layout()
     fig.savefig(results_dir / "kido_region_count.png", dpi=150, bbox_inches="tight")

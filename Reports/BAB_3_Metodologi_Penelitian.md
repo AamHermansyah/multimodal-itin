@@ -5,9 +5,9 @@
 
 ## 3.1 Metode Penelitian
 
-Penelitian ini menggunakan metode eksperimental dengan pendekatan *deep learning* untuk mengembangkan sistem klasifikasi emosi berbasis gambar coretan anak secara multimodal. Metode eksperimental dipilih karena penelitian ini bertujuan untuk menguji hipotesis bahwa integrasi fitur *Valence-Arousal* (VA) dapat meningkatkan akurasi klasifikasi emosi dibandingkan dengan pendekatan konvensional yang hanya mengandalkan label diskret.
+Penelitian ini menggunakan metode eksperimental dengan pendekatan *deep learning* untuk mengembangkan sistem klasifikasi emosi berbasis gambar coretan anak secara multimodal. Metode eksperimental merupakan metode penelitian yang bertujuan untuk mencari pengaruh perlakuan tertentu terhadap yang lain dalam kondisi yang terkendalikan (Sugiyono, 2019). Metode eksperimental dipilih karena penelitian ini bertujuan untuk menguji hipotesis bahwa integrasi fitur *Valence-Arousal* (VA) dapat meningkatkan akurasi klasifikasi emosi dibandingkan dengan pendekatan konvensional yang hanya mengandalkan label diskret.
 
-Selain itu, penelitian ini juga mengadopsi arsitektur ITIN (Image-Text Interaction Network) dari penelitian Zhu dkk. (2022) yang dimodifikasi dengan penambahan komponen *Valence-Arousal* sebagai kontribusi utama. Pendekatan multimodal ini menggabungkan tiga sumber informasi yaitu fitur visual dari gambar coretan, fitur tekstual dari deskripsi gambar, dan fitur afektif dari nilai *Valence-Arousal*.
+Selain itu, penelitian ini mengadopsi arsitektur ITIN (Image-Text Interaction Network) dari penelitian Zhu dkk. (2022) yang dimodifikasi dengan penambahan komponen *Valence-Arousal* sebagai kontribusi utama, sehingga pendekatan multimodal ini menggabungkan tiga sumber informasi yaitu fitur visual dari gambar coretan, fitur tekstual dari deskripsi gambar, dan fitur afektif dari nilai *Valence-Arousal*. Alur penelitian turut diadaptasi dari kerangka eksperimental Zhu dkk. (2022) yang mencakup tahap persiapan data, pengembangan model, dan evaluasi, dengan dua modifikasi utama: pertama, ditambahkan tahap khusus pengembangan VA Regressor sebagai prasyarat sebelum memasuki tahap pengembangan arsitektur utama karena fitur *Valence-Arousal* tidak terdapat dalam kerangka ITIN asli; dan kedua, tahap evaluasi diperluas dengan subproses *deployment* antarmuka web sebagai keluaran sistem yang dapat digunakan secara interaktif oleh praktisi.
 
 ---
 
@@ -369,7 +369,7 @@ Pada layer **Dual-Branch Classifier**, klasifikasi dilakukan melalui dua cabang 
 | Low | Mid | Sad |
 | Low | Low | Depressed |
 
-Pada Tabel 3.6, nilai Valence dan Arousal masing-masing dikategorikan ke dalam tiga level (*High*, *Mid*, dan *Low*). Transisi pemetaan nilai dari skala regresi kontinu (1–5) ke dalam ketiga kategori diskret tersebut tidak menggunakan ambang batas statis, melainkan dicapai melalui perhitungan statistik adaptif menggunakan transformasi *Z-Score*. Mula-mula, setiap nilai prediksi ($x$) dikalibrasi terhadap nilai rata-rata ($\mu$) dan standar deviasi ($\sigma$) dari keseluruhan himpunan data sebagaimana dinyatakan pada formula berikut:
+Pada Tabel 3.6, nilai Valence dan Arousal masing-masing dikategorikan ke dalam tiga level (*High*, *Mid*, dan *Low*). Transisi pemetaan nilai dari skala regresi kontinu (1–5) ke dalam ketiga kategori diskret tersebut tidak menggunakan ambang batas statis, melainkan dicapai melalui perhitungan statistik adaptif menggunakan transformasi *Z-Score*. Mula-mula, setiap nilai prediksi ($x$) dikalibrasi terhadap nilai rata-rata ($\mu$) dan standar deviasi ($\sigma$) dari keseluruhan himpunan data sebagaimana dinyatakan pada Persamaan (18) berikut (Wongoutong, 2024):
 
 $$ Z = \frac{x - \mu}{\sigma} $$
 
@@ -672,18 +672,32 @@ Untuk memvalidasi kontribusi setiap komponen modifikasi secara independen, pengu
 
 **Tabel 3.12 Skenario Ablation Study**
 
-| # | Skenario | Deskripsi | Tujuan |
-|---|----------|-----------|--------|
-| 1 | **Baseline** | ITIN klasik, single-stage attention, tanpa VA | Patokan performa awal |
-| 2 | **+ VA Features** | ITIN standar + integrasi fitur VA (64-d) | Validasi kontribusi fitur VA |
-| 3 | **+ Two-Stage Attention** | ITIN dengan dua tahap cross-attention, tanpa VA | Mengukur kontribusi refined alignment |
-| 4 | **+ Dual Branch** | ITIN dengan logit-level fusion, tanpa VA | Mengukur kontribusi late fusion |
-| 5 | **+ Residual + SummaryAttn** | Tambahan komponen stabilitas training, tanpa VA | Mengukur kontribusi komponen training |
-| 6 | **Full Model** | Semua komponen aktif (Skenario 2+3+4+5) | Validasi performa sistem utuh |
+| Komponen | S1 — Baseline | S2 — +VA | S3 — +2Stage | S4 — +DualBranch | S5 — +Res+SumAttn | S6 — Full Model |
+|----------|:---:|:---:|:---:|:---:|:---:|:---:|
+| Alignment | Single-stage | Single-stage | **Two-stage QKV** | Single-stage | Single-stage | **Two-stage QKV** |
+| Residual connection | Tidak | Tidak | Tidak | Tidak | **Ya** | **Ya** |
+| Seq. reduction | Avg pooling | Avg pooling | Avg pooling | Avg pooling | **SummaryAttn** | **SummaryAttn** |
+| Fusion | Feature-level (λF) | Feature-level (λF) | Feature-level (λF) | **Dual Branch** | Feature-level (λF) | **Dual Branch** |
+| VA features (64-d) | Tidak | **Ya** | Tidak | Tidak | Tidak | **Ya** |
+| Region source | Faster R-CNN | Ink-based | Ink-based | Ink-based | Ink-based | Ink-based |
+| Optimizer | Adam | Adam | Adam | Adam | Adam | **AdamW** |
+| Jumlah region | m=2 | k=36 | k=36 | k=36 | k=36 | k=36 |
+| Cross-modal gating | Sigmoid elem-wise | Sigmoid elem-wise | **L2-norm cosine** | Sigmoid elem-wise | Sigmoid elem-wise | **L2-norm cosine** |
+| Output fusion | Single C (avg pool) | Single C (avg pool) | **(C_img, C_txt)** avg pool | Single C (avg pool) | Single C **(SummaryAttn)** | **(C_img, C_txt)** SummaryAttn |
 
-Semua skenario pada Tabel 3.12 dirancang secara hierarkis sehingga setiap skenario menambahkan tepat satu komponen baru di atas skenario sebelumnya kecuali Skenario 6 yang mengaktifkan semuanya sekaligus. Skenario 1 (Baseline) mereproduksi perilaku ITIN referensi pada domain coretan anak tanpa modifikasi apapun dan dijadikan acuan performa awal yang akan dibandingkan oleh seluruh skenario berikutnya. Skenario 2 menguji hipotesis utama penelitian ini apakah penambahan sinyal afektif kontinu dari VA Regressor memberikan peningkatan nyata terhadap akurasi klasifikasi dibandingkan baseline. Skenario 3 menguji apakah proses refinement alignment pada tahap kedua memberikan representasi lintas modal yang lebih baik dibandingkan single-stage attention. Skenario 4 menguji apakah strategi late fusion di level logits lebih unggul dibandingkan fusi di level fitur seperti pada ITIN referensi. Skenario 5 menguji dampak dua komponen stabilitas training yaitu residual connection pada fusion multilayer perceptron dan learned attention pooling terhadap kualitas akhir model. Skenario 6 (Full Model) adalah sistem lengkap yang diusulkan dimana perbandingannya terhadap Baseline (Skenario 1) menunjukkan kontribusi total seluruh modifikasi secara gabungan.
+Keterangan:
+- Fokus Utama Skenario 1 (S1) : Baseline (Zhu dkk., 2022)
+- Fokus Utama Skenario 2 (S2) : Valence Arousal
+- Fokus Utama Skenario 3 (S3) : Two-stage QKV
+- Fokus Utama Skenario 4 (S4) : Dual Branch Classifier
+- Fokus Utama Skenario 5 (S5) : Sequence Reduction dan Summary Attention
+- Fokus Utama Skenario 6 (S6) : Full Model
 
-Perbandingan antara Skenario 1 (Baseline) dan Skenario 6 (Full Model) digunakan untuk mengukur peningkatan performa keseluruhan, sementara Skenario 2–5 memungkinkan identifikasi komponen mana yang paling berkontribusi terhadap peningkatan tersebut.
+Tabel 3.12 menyajikan perbandingan konfigurasi komponen arsitektur untuk setiap skenario ablation. Nilai yang dicetak **tebal** menandai komponen yang berbeda dari Skenario 1 (Baseline). Pada baris *Jumlah region*, notasi **m** mengacu pada jumlah kandidat region yang diekstraksi oleh detektor Faster R-CNN + ResNet101 FPN (*Feature Pyramid Network*) yang digunakan pada Skenario 1, di mana nilai m=2 merupakan jumlah proposal terpilih setelah *non-maximum suppression* sesuai hyperparameter optimal yang dilaporkan oleh Zhu et al. (2022). Notasi **k** mengacu pada jumlah region hasil deteksi berbasis *ink-stroke* OpenCV yang digunakan pada Skenario 2–6, di mana k=36 diperoleh dari analisis morfologi kontur coretan yang mengekstrak hingga 36 region kandidat per gambar. Perbedaan notasi ini mencerminkan perbedaan fundamental kedua metode deteksi: Faster R-CNN menghasilkan m region dari *region proposal network* berbasis *confidence threshold*, sedangkan metode ink-based menghasilkan k region dari analisis struktur goresan secara langsung tanpa melalui jaringan proposal.
+
+Setiap skenario pada Tabel 3.12 dirancang untuk menguji satu komponen tambahan secara independen di atas Skenario 1 (Baseline), kecuali Skenario 6 yang mengaktifkan semua komponen sekaligus. Skenario 1 mereproduksi perilaku ITIN referensi (Zhu et al., 2022) pada domain coretan anak tanpa modifikasi apapun dan dijadikan acuan performa awal yang akan dibandingkan oleh seluruh skenario berikutnya. Skenario 2 menguji hipotesis utama penelitian ini: apakah penambahan sinyal afektif kontinu dari VA Regressor memberikan peningkatan nyata terhadap akurasi klasifikasi dibandingkan baseline. Skenario 3 menguji apakah proses refinement alignment pada tahap kedua memberikan representasi lintas modal yang lebih baik dibandingkan single-stage attention. Skenario 4 menguji apakah strategi late fusion di level logits lebih unggul dibandingkan fusi di level fitur. Skenario 5 menguji dampak residual connection dan learned attention pooling (SummaryAttn) terhadap kualitas akhir model. Skenario 6 (Full Model) adalah sistem lengkap yang diusulkan, di mana perbandingannya terhadap Baseline (Skenario 1) menunjukkan kontribusi total seluruh modifikasi secara gabungan.
+
+Perbandingan antara Skenario 1 (Baseline) dan Skenario 6 (Full Model) digunakan untuk mengukur peningkatan performa keseluruhan, sementara Skenario 2–5 memungkinkan identifikasi komponen mana yang paling berkontribusi terhadap peningkatan tersebut. Untuk memastikan perbandingan yang adil (*fair comparison*), seluruh skenario dilatih dengan parameter utama yang identik, yaitu: jumlah epoch = 29, ukuran batch = 16, *learning rate* = 1×10⁻⁴, *weight decay* = 1×10⁻⁵, dimensi fitur gambar = 2048, *dropout* = 0,2, BERT dibekukan (*freeze*), dan *random seed* = 42.
 
 ### Analisis Hasil
 
@@ -781,6 +795,8 @@ Liu, Y., Ott, M., Goyal, N., Du, J., Joshi, M., Chen, D., Levy, O., Lewis, M., Z
 Loshchilov, I., & Hutter, F. (2019). Decoupled weight decay regularization. *In 7th International Conference on Learning Representations (ICLR)*. https://doi.org/10.48550/arXiv.1711.05101
 
 Mendes, G. A., & Martins, B. (2023). Quantifying valence and arousal in text with multilingual pre-trained transformers. In J. Kamps dkk. (Eds.), *Advances in Information Retrieval (ECIR 2023)* (Lecture Notes in Computer Science, Vol. 13980). Springer. https://doi.org/10.1007/978-3-031-28244-7_6
+
+Sugiyono. (2019). *Metode Penelitian Kuantitatif, Kualitatif, dan R&D* (2nd ed.). Bandung: Alfabeta.
 
 Zhu, T., Li, L., Yang, J., Zhao, S., Liu, H., & Qian, J. (2022). Multimodal Sentiment Analysis With Image-Text Interaction Network. *IEEE Transactions on Multimedia*, 25, 3375–3387. https://doi.org/10.1109/TMM.2022.3160060
 

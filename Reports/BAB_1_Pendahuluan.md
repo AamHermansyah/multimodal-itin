@@ -13,6 +13,8 @@ Upaya penelitian telah dilakukan oleh Çiftçi dkk. (2025) yang memperkenalkan d
 
 Di sisi lain, Zhu dkk. (2022) telah mengembangkan model multimodal bernama *Image-Text Interaction Network* (ITIN) yang berfokus pada proses penyelarasan antara wilayah afektif pada citra dan representasi kata dalam teks melalui mekanisme interaksi lintas-modal seperti *cross-modal alignment* dan *adaptive cross-modal gating*. Penelitian tersebut berhasil membuktikan efektivitas ITIN dalam menangkap interaksi lintas modalitas di mana pada pengujian menggunakan dataset MVSA-Single, model ini mampu mencapai tingkat akurasi sebesar 75,19% dan skor F1 sebesar 74,97%, yang mengungguli metode *state-of-the-art* lainnya seperti MVAN. Keunggulan utama dari arsitektur ini terletak pada kemampuannya untuk menyelaraskan fragmen lokal dari modalitas yang berbeda secara otomatis sehingga dapat menyaring informasi yang tidak relevan. Namun, model ITIN yang dikembangkan ini juga masih memiliki kekurangan karena hanya terbatas pada klasifikasi sentimen diskret dan belum mengimplementasikan multimodal untuk intensitas emosi lanjutan secara langsung. Keterbatasan ini menyebabkan dimensi intensitas emosi yang lebih granular belum terwakili secara optimal dalam proses fusi modalitas.
 
+Meskipun arsitektur ITIN telah menunjukkan keunggulan dalam menangkap interaksi lintas modalitas melalui cross-modal alignment dan adaptive cross-modal gating, mekanisme cross-modal attention yang digunakan masih bersifat single-stage di mana proses penyelarasan fitur visual dan tekstual hanya dilakukan pada satu tahap interaksi tanpa adanya pemurnian fitur secara bertahap sebelum fusi akhir. Akibatnya, fitur dari masing-masing modalitas yang masuk ke dalam modul interaksi belum melalui proses penguatan representasi yang cukup sehingga noise intramodal yang belum tersaring berpotensi mengganggu kualitas penyelarasan lintas modal dan melemahkan sinyal afektif yang relevan. Pendekatan two-stage attention yang diusulkan oleh Zhang dkk. (2025) dalam arsitektur TAG-fusion dapat mengatasi keterbatasan ini di mana interaksi antarmodalitas tidak dilakukan sekaligus dalam satu tahap melainkan dipisah menjadi tahap penguatan fitur intramodal terlebih dahulu sebelum dilanjutkan dengan tahap interaksi lintas modal yang lebih mendalam.
+
 Dalam implementasi arsitektur ITIN, penggunaan model ResNet sebagai pengekstraksi fitur visual memiliki keunggulan dalam melatih jaringan yang sangat dalam tanpa mengalami masalah degradasi gradien berkat *skip connections*, sehingga efektif untuk ekstraksi fitur tekstur pada gambar (He dkk., 2016). Namun, arsitektur CNN seperti ResNet memiliki keterbatasan dalam menangkap hubungan spasial global dan dependensi jarak jauh karena bias induktif yang bersifat lokal (Dosovitskiy dkk., 2021). Sementara itu, penggunaan model BERT sebagai pengolahan teks memiliki kelebihan dalam menangkap konteks dua arah secara simultan yang menghasilkan akurasi klasifikasi teks yang sangat tinggi (Devlin dkk., 2019). Akan tetapi, BERT memiliki kekurangan berupa kebutuhan sumber daya komputasi yang sangat besar serta keterbatasan dalam memproses urutan teks yang panjang secara efisien, karena mekanisme *self-attention* pada *Transformer* memiliki kompleksitas komputasi kuadratik terhadap panjang urutan input (Zhao dkk., 2022).
 
 Keterbatasan ResNet dalam menangkap hubungan spasial global dapat diatasi melalui penggunaan mekanisme *attention* yang memungkinkan model untuk mengintegrasikan informasi dari seluruh konteks citra secara menyeluruh (Dosovitskiy dkk., 2021). Selain itu, efisiensi ekstraksi fitur lokal dapat ditingkatkan melalui deteksi wilayah berbasis *bounding box* yang memfokuskan model pada elemen visual yang relevan, sehingga informasi pada gambar dapat ditangkap secara lebih objektif (Anderson dkk., 2018). Di sisi lain, keterbatasan model berbasis transformer dalam menangkap konteks urutan teks secara mendalam dapat diperkuat dengan penggunaan *Bidirectional Gated Recurrent Unit* (BiGRU) untuk merangkum informasi kontekstual yang lebih kaya, karena mampu menangkap dependensi dua arah dari urutan teks sehingga meningkatkan pemodelan konteks (Han dkk., 2022).
@@ -36,7 +38,7 @@ Berdasarkan latar belakang tersebut, rumusan masalah dalam penelitian ini adalah
 
 ## 1.3 Tujuan Penelitian
 
-Berdasarkan rumusan masalah yang telah diuraikan, tujuan dari penelitian ini yaitu sebagai berikut:
+Berdasarkan rumusan masalah yang telah diuraikan, tujuan dari penelitian ini adalah sebagai berikut:
 1. Membangun model klasifikasi emosi multimodal yang mengintegrasikan fitur *Valence-Arousal* pada arsitektur ITIN untuk mengolah data gambar dan teks coretan anak.
 2. Mengevaluasi performa model dalam mengklasifikasikan emosi menjadi kelas *happy* dan *sad* dengan tingkat akurasi yang lebih optimal melalui pengayaan fitur afektif kontinu.
 3. Membuktikan efektivitas mekanisme *cross-modal interaction* dalam menyelaraskan pesan emosional antara gambar dan tulisan refleksi anak pada dataset KIDO.
@@ -45,10 +47,14 @@ Berdasarkan rumusan masalah yang telah diuraikan, tujuan dari penelitian ini yai
 
 ## 1.4 Manfaat Penelitian
 
-Adapun manfaat dari penelitian ini yaitu:
+Penelitian ini memberikan sejumlah manfaat dalam ranah keilmuan dan berikut merupakan manfaat secara teoritis yaitu:
 1. Memberikan kontribusi teoritis pada ranah *affective computing* mengenai pentingnya pemodelan emosi dimensional dalam memperkuat sistem inferensi multimodal.
 2. Menghasilkan sistem pendeteksi dini (*screening*) masalah kesehatan mental anak yang lebih objektif melalui analisis coretan visual.
 3. Memberikan referensi teknis bagi pengembang kecerdasan buatan dalam merancang sistem yang mampu memahami intensitas afeksi pada lintas domain aplikasi.
+
+Adapun manfaat secara praktis dari penelitian ini dijabarkan dalam beberapa poin sebagai berikut:
+1. Menyediakan sebuah purwarupa (berupa Web API) alat bantu skrining awal (*assistive tool*) pendeteksi kondisi emosional yang objektif dan non-intrusif berbasis aktivitas menggambar untuk anak-anak usia sekolah dasar (SD) hingga menengah pertama (SMP).
+2. Memfasilitasi praktisi pendidikan di lingkungan keseharian anak—seperti Guru Bimbingan Konseling (BK), Wali Kelas, dan Orang Tua—dengan informasi afektif yang kaya (prediksi kelas, nilai VA, dan deskripsi emosi) sebagai jembatan untuk membuka komunikasi empatik dengan anak yang kesulitan berekspresi secara verbal.
 
 ---
 

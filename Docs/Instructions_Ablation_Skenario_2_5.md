@@ -30,15 +30,16 @@ Catatan PowerShell: gunakan backtick `` ` `` di akhir baris jika ingin multi-lin
 
 | Komponen | S1 | S2 | S3 | S4 | S5 | S6 |
 |----------|:--:|:--:|:--:|:--:|:--:|:--:|
-| Single-stage affinity | ✓ | ✓ | ✗ | ✓ | ✓ | ✗ |
-| Two-stage QKV attention | ✗ | ✗ | ✓ | ✗ | ✗ | ✓ |
-| Residual connection | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
-| SummaryAttn reduction | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ |
-| Feature-level fusion (λF) | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ |
-| Dual Branch logit fusion | ✗ | ✗ | ✗ | ✓ | ✗ | ✓ |
-| VA features (64-d) | ✗ | ✓ | ✗ | ✗ | ✗ | ✓ |
+| Alignment | Single-stage | Single-stage | **Two-stage QKV** | Single-stage | Single-stage | **Two-stage QKV** |
+| Residual connection | Tidak | Tidak | Tidak | Tidak | **Ya** | **Ya** |
+| Seq. reduction | Avg pooling | Avg pooling | Avg pooling | Avg pooling | **SummaryAttn** | **SummaryAttn** |
+| Fusion | Feature-level (λF) | Feature-level (λF) | Feature-level (λF) | **Dual Branch** | Feature-level (λF) | **Dual Branch** |
+| VA features (64-d) | Tidak | **Ya** | Tidak | Tidak | Tidak | **Ya** |
 | Region source | Faster R-CNN | **Ink-based** | **Ink-based** | **Ink-based** | **Ink-based** | Ink-based |
 | Optimizer | Adam | Adam | Adam | Adam | Adam | **AdamW** |
+| Jumlah region | m=2 | k=36 | k=36 | k=36 | k=36 | k=36 |
+| Cross-modal gating | Sigmoid elem-wise | Sigmoid elem-wise | **L2-norm cosine** | Sigmoid elem-wise | Sigmoid elem-wise | **L2-norm cosine** |
+| Output fusion | Single C (avg pool) | Single C (avg pool) | **(C_img, C_txt)** avg pool | Single C (avg pool) | Single C **(SummaryAttn)** | **(C_img, C_txt)** SummaryAttn |
 
 ---
 

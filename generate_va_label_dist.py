@@ -186,9 +186,9 @@ def main() -> None:
 
     ax.set_xticks(x)
     ax.set_xticklabels(LABEL_ORDER, rotation=20, ha="right", fontsize=10)
-    ax.set_ylabel("Jumlah Sampel", fontsize=10)
-    ax.set_title("Distribusi 8 Label Emosi VA pada Dataset KIDO\n(Train + Test)", fontsize=11, fontweight="bold")
-    ax.legend(title="Kelas Emosi", fontsize=9)
+    ax.set_ylabel("Number of Samples", fontsize=10)
+    ax.set_title("VA 8-Emotion Label Distribution on KIDO Dataset\n(Train + Test)", fontsize=11, fontweight="bold")
+    ax.legend(title="Emotion Class", fontsize=9)
     ax.yaxis.set_major_locator(ticker.MaxNLocator(integer=True))
     ax.grid(axis="y", linestyle="--", alpha=0.4)
     ax.spines[["top", "right"]].set_visible(False)

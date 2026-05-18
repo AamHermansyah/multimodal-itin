@@ -4,7 +4,7 @@
 
 <div align="center">
 
-## INTEGRASI VALENCE-AROUSAL PADA IMAGE-TEXT INTERACTION NETWORK UNTUK KLASIFIKASI EMOSI PADA CORETAN ANAK
+## INTEGRASI VALENCE-AROUSAL PADA IMAGE-TEXT INTERACTION NETWORK UNTUK KLASIFIKASI EMOSI PADA GAMBAR CORETAN DAN TEKS REFLEKSI ANAK
 
 ---
 
@@ -25,19 +25,19 @@ Memperoleh Gelar Sarjana Komputer
 
 **Disusun Oleh:**
 
-**[NAMA MAHASISWA]**
+**Aam Hermansyah**
 
-**[NIM]**
+**227006009**
 
 ---
 
-**PROGRAM STUDI [NAMA PROGRAM STUDI]**
+**PROGRAM STUDI INFORMATIKA**
 
-**FAKULTAS [NAMA FAKULTAS]**
+**FAKULTAS TEKNIK**
 
-**[NAMA UNIVERSITAS]**
+**UNIVERSITAS SILIWANGI**
 
-**[KOTA]**
+**TASIKMALAYA**
 
 **2026**
 
@@ -47,13 +47,41 @@ Memperoleh Gelar Sarjana Komputer
 
 ## Halaman Persetujuan
 
-*(Halaman ini akan diisi setelah skripsi disetujui oleh dosen pembimbing)*
+Skripsi yang berjudul **"Integrasi Valence-Arousal pada Image-Text Interaction Network untuk Klasifikasi Emosi pada Gambar Coretan dan Teks Refleksi Anak"** ini telah disetujui untuk dipertahankan di hadapan Dewan Penguji.
+
+Tasikmalaya, ____________ 2026
+
+**Menyetujui:**
+
+**Pembimbing I**
+<br/><br/><br/>
+**Siti Yuliyanti, S.T., M.Kom.**
+NIP/NIDN: .....................
+
+**Pembimbing II**
+<br/><br/><br/>
+**Muhammad Al-Husaini, S.T., M.Kom.**
+NIP/NIDN: .....................
 
 ---
 
 ## Halaman Pengesahan
 
-*(Halaman ini akan diisi setelah skripsi disahkan oleh tim penguji)*
+Skripsi yang berjudul **"Integrasi Valence-Arousal pada Image-Text Interaction Network untuk Klasifikasi Emosi pada Gambar Coretan dan Teks Refleksi Anak"** ini telah dipertahankan di hadapan Dewan Penguji pada tanggal [TANGGAL SIDANG] dan dinyatakan **LULUS**.
+
+**Susunan Dewan Penguji:**
+
+1. **Dr. Ir. Aradea, S.T., M.T.** (Penguji I)
+   NIP/NIDN: .....................
+2. **Neng Ika Kurniati., S.Si., M.Cs** (Penguji II)
+   NIP/NIDN: .....................
+
+Mengetahui,
+Dekan Fakultas Teknik
+
+<br/><br/><br/>
+**[NAMA DEKAN]**
+NIP/NIDN: [NIP DEKAN]
 
 ---
 
@@ -63,14 +91,14 @@ Saya yang bertanda tangan di bawah ini:
 
 | | |
 |---|---|
-| Nama | : [NAMA MAHASISWA] |
-| NIM | : [NIM] |
-| Program Studi | : [NAMA PROGRAM STUDI] |
-| Fakultas | : [NAMA FAKULTAS] |
+| Nama | : Aam Hermansyah |
+| NIM | : 227006009 |
+| Program Studi | : Informatika |
+| Fakultas | : Teknik |
 
 Menyatakan dengan sesungguhnya bahwa skripsi yang berjudul:
 
-**"Integrasi Valence-Arousal pada Image-Text Interaction Network untuk Klasifikasi Emosi pada Coretan Anak"**
+**"Integrasi Valence-Arousal pada Image-Text Interaction Network untuk Klasifikasi Emosi pada Gambar Coretan dan Teks Refleksi Anak"**
 
 adalah hasil karya saya sendiri dan bukan merupakan plagiat dari karya orang lain. Apabila dikemudian hari terbukti bahwa skripsi ini merupakan plagiat, maka saya bersedia menerima sanksi akademik sesuai dengan ketentuan yang berlaku.
 
@@ -78,15 +106,15 @@ adalah hasil karya saya sendiri dan bukan merupakan plagiat dari karya orang lai
 
 <div align="right">
 
-[KOTA], ____________ 2026
+Tasikmalaya, ____________ 2026
 
 Yang Menyatakan,
 
 <br/><br/><br/>
 
-**[NAMA MAHASISWA]**
+**Aam Hermansyah**
 
-NIM: [NIM]
+NIM: 227006009
 
 </div>
 
@@ -94,35 +122,45 @@ NIM: [NIM]
 
 ## Abstrak
 
-**Integrasi Valence-Arousal pada Image-Text Interaction Network untuk Klasifikasi Emosi pada Coretan Anak**
+Deteksi dini dinamika emosional anak seringkali terhambat oleh keterbatasan mereka dalam berkomunikasi verbal secara langsung. Oleh karena itu, analisis coretan gambar dan teks refleksi menjadi pendekatan psikologis alternatif yang sangat alami. Sayangnya, proses penilaian manual bersifat sangat subjektif, sedangkan model kecerdasan buatan (*machine learning*) yang ada saat ini seringkali mengabaikan kedalaman intensitas emosi anak. Penelitian ini mengusulkan pengembangan arsitektur multimodal *Image-Text Interaction Network* (ITIN) yang secara inovatif diintegrasikan dengan fitur afektif kontinu *Valence-Arousal* (VA) untuk memproses elemen visual gambar dan semantik teks anak secara simultan. Eksperimen pada *dataset* KIDO membuktikan bahwa mekanisme penyelarasan *cross-modal* yang diperkaya dimensi VA berhasil menekan *error rate* relatif sebesar 15,8% dibandingkan model dasar tanpa VA, membuahkan tingkat akurasi sebesar 97,06% untuk klasifikasi *Happiness* dan *Sadness*. Meskipun model mahir mengeksploitasi fitur *Valence* sebagai panduan, sisa sebagian kecil kesalahan prediksi utamanya dipicu oleh teks bernada positif yang sengaja digunakan anak untuk menutupi kesedihannya, sehingga mengecoh sentimen model. Sebagai luaran terapan, model ini difungsikan sebagai sistem pemindai dini untuk memfasilitasi Guru BK, Wali Kelas, dan Orang Tua dalam memberikan pendampingan psikologis yang lebih cepat, objektif, dan tanggap.
 
-Klasifikasi emosi berbasis gambar coretan anak merupakan bidang penelitian yang penting dalam *affective computing* dan psikologi perkembangan. Penelitian sebelumnya umumnya menggunakan pendekatan unimodal yang hanya mengandalkan fitur visual atau label emosi diskret, sehingga tidak mampu menangkap nuansa emosi secara menyeluruh. Penelitian ini mengusulkan pendekatan multimodal dengan mengintegrasikan fitur **Valence-Arousal (VA)** ke dalam arsitektur **Image-Text Interaction Network (ITIN)** untuk klasifikasi emosi pada coretan anak dengan pengayaan informasi afektif kontinu.
-
-Metode yang digunakan meliputi: (1) ekstraksi fitur visual menggunakan ResNet50 dengan pendekatan *ink-based detection*, (2) ekstraksi fitur tekstual menggunakan BERT dan BiGRU, (3) regresi Valence-Arousal menggunakan RoBERTa yang dilatih pada dataset EmoBank, dan (4) fusi multimodal menggunakan *cross-modal attention* dan *adaptive gating*. Evaluasi dilakukan pada dataset KIDO yang berisi 10.860 gambar coretan dari 5.430 siswa berusia 6-14 tahun.
-
-Hasil penelitian menunjukkan bahwa integrasi fitur Valence-Arousal ke dalam arsitektur ITIN dapat meningkatkan representasi emosi dengan menyediakan informasi afektif kontinu yang melengkapi fitur visual dan tekstual. Kontribusi utama penelitian ini adalah pengembangan arsitektur multimodal untuk klasifikasi emosi diskret pada gambar coretan anak melalui integrasi tiga sumber informasi: fitur visual, fitur tekstual, dan fitur Valence-Arousal.
-
-**Kata Kunci:** Klasifikasi Emosi, Coretan Anak, Multimodal Learning, Valence-Arousal, ITIN, Deep Learning
+**Kata Kunci**: Komputasi Afektif, Pemindai Emosi, Multimodal, Fusi Lintas Modal, Pembelajaran Mendalam.
 
 ---
 
 ## Abstract
 
-**Integration of Valence-Arousal in Image-Text Interaction Network for Emotion Classification from Children's Drawings**
+Early detection of children's emotional dynamics is often hindered by their limitations in direct verbal communication. Therefore, analyzing drawings and text reflections serves as a highly natural alternative psychological approach. Unfortunately, manual assessment processes are highly subjective, while existing machine learning models frequently neglect the continuous depth of children's emotional intensity. This study proposes the development of a multimodal Image-Text Interaction Network (ITIN) architecture innovatively integrated with continuous Valence-Arousal (VA) affective features to simultaneously process visual elements and textual semantics. Experiments on the KIDO dataset demonstrate that the VA-enriched cross-modal alignment mechanism successfully reduced the relative error rate by 15.8% compared to the baseline model without VA, yielding a 97.06% accuracy for Happiness and Sadness classification. Although the model is proficient at exploiting Valence features as a guide, the remaining small fraction of prediction errors is primarily triggered by falsely positive texts used by children to mask their sadness, which deceive the system's sentiment analysis. As an applied outcome, this model functions as an early scanning system to facilitate school counselors, teachers, and parents in providing faster, objective, and responsive psychological support.
 
-Emotion classification based on children's drawings is an important research area in affective computing and developmental psychology. Previous research generally used unimodal approaches that only relied on visual features or discrete emotion labels, thus unable to capture emotional nuances comprehensively. This study proposes a multimodal approach by integrating **Valence-Arousal (VA)** features into the **Image-Text Interaction Network (ITIN)** architecture for emotion classification with continuous affective enrichment from children's drawings.
-
-The methods used include: (1) visual feature extraction using ResNet50 with ink-based detection approach, (2) textual feature extraction using BERT and BiGRU, (3) Valence-Arousal regression using RoBERTa trained on EmoBank dataset, and (4) multimodal fusion using cross-modal attention and adaptive gating. Evaluation was conducted on the KIDO dataset containing 10,860 drawings from 5,430 students aged 6-14 years.
-
-The results show that integrating Valence-Arousal features into the ITIN architecture can enhance emotion representation by providing continuous affective information that complements visual and textual features. The main contribution of this research is the development of a multimodal architecture for discrete emotion classification on children's drawings by integrating three sources of information: visual features, textual features, and Valence-Arousal features.
-
-**Keywords:** Emotion Classification, Children's Drawings, Multimodal Learning, Valence-Arousal, ITIN, Deep Learning
+**Keywords**: Affective Computing, Emotion Scanning, Multimodal, Cross-modal Fusion, Deep Learning.
 
 ---
 
 ## Kata Pengantar
 
-*(Halaman ini akan diisi dengan ucapan terima kasih dan pengantar dari penulis)*
+Puji syukur senantiasa penulis panjatkan ke hadirat Tuhan Yang Maha Esa atas segala rahmat dan karunia-Nya, sehingga penulis dapat menyelesaikan penyusunan skripsi yang berjudul **"Integrasi Valence-Arousal pada Image-Text Interaction Network untuk Klasifikasi Emosi pada Gambar Coretan dan Teks Refleksi Anak"**.
+
+Skripsi ini disusun sebagai salah satu syarat untuk memperoleh gelar Sarjana Komputer pada Program Studi Informatika, Fakultas Teknik, Universitas Siliwangi.
+
+Penulis menyadari bahwa skripsi ini tidak akan terwujud tanpa adanya bantuan, bimbingan, dan dukungan dari berbagai pihak sejak awal masa studi hingga tahap penyelesaian. Oleh karena itu, pada kesempatan ini penulis ingin menyampaikan ucapan terima kasih yang sebesar-besarnya kepada:
+1. Rektor Universitas Siliwangi beserta jajarannya.
+2. Dekan Fakultas Teknik, Bapak/Ibu [Nama Dekan].
+3. Ketua Program Studi Informatika, Bapak/Ibu [Nama Kaprodi].
+4. Ibu Siti Yuliyanti, S.T., M.Kom. dan Bapak Muhammad Al-Husaini, S.T., M.Kom., selaku Dosen Pembimbing yang selalu sabar meluangkan waktu untuk memberikan arahan, koreksi, saran, dan motivasi selama proses penelitian dan penyusunan skripsi ini.
+5. Segenap Bapak dan Ibu Dosen Program Studi Informatika yang telah membekali ilmu pengetahuan yang sangat berharga selama masa perkuliahan.
+6. Kedua orang tua tercinta dan keluarga besar yang selalu memberikan dukungan moral, material, dan doa yang tiada henti.
+7. Rekan-rekan mahasiswa dan seluruh pihak yang tidak dapat penulis sebutkan satu per satu yang telah banyak membantu dalam kelancaran pengerjaan skripsi ini.
+
+Penulis menyadari bahwa skripsi ini masih jauh dari kata sempurna. Oleh karena itu, kritik dan saran yang membangun sangat penulis harapkan demi kesempurnaan dan pengembangan penelitian di masa mendatang. Akhir kata, semoga skripsi ini dapat memberikan sumbangsih dan manfaat bagi perkembangan ilmu pengetahuan, khususnya di ranah Kecerdasan Buatan (*Artificial Intelligence*) dan aplikasinya dalam bidang psikologi anak.
+
+<br/>
+<div align="right">
+
+Tasikmalaya, ____________ 2026
+
+**Aam Hermansyah**
+
+</div>
 
 ---
 

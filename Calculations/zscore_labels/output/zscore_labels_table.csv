@@ -1,0 +1,11 @@
+no,text,V,mu_V,sigma_V,Z_V,level_V,A,mu_A,sigma_A,Z_A,level_A,label
+1,Ali was bored at home and Cem was very upset because he did not go to break.,2.3416,3.062,0.9848,-0.7315,Low,3.2255,3.4697,0.2642,-0.9242,Low,Depressed
+2,It hurts me so much to harm nature,2.027,3.062,0.9848,-1.051,Low,3.7085,3.4697,0.2642,0.9038,High,Tense
+3,I am so unhappy,1.6841,3.062,0.9848,-1.3992,Low,3.9638,3.4697,0.2642,1.8702,High,Tense
+4,I am so sad and got mad,1.6962,3.062,0.9848,-1.3869,Low,3.7532,3.4697,0.2642,1.0732,High,Tense
+5,What makes me miserable is outside my friends do not let me play,2.1292,3.062,0.9848,-0.9472,Low,3.3684,3.4697,0.2642,-0.3834,Mid,Sad
+6,Happiness is family for me,4.0577,3.062,0.9848,1.011,High,3.6043,3.4697,0.2642,0.5097,High,Excited
+7,Eating ice cream makes me happy,4.2914,3.062,0.9848,1.2482,High,3.7558,3.4697,0.2642,1.0829,High,Excited
+8,"Happiness is for me, I feel like I am flying like birds, but if I can not fly like birds, we will fly with balloons, so flying with balloons makes me very happy.",4.2194,3.062,0.9848,1.1751,High,3.7778,3.4697,0.2642,1.1662,High,Excited
+9,"Happiness for me is going to space with a space rocket, having my own house and stuff",3.8835,3.062,0.9848,0.8341,High,3.6115,3.4697,0.2642,0.5369,High,Excited
+10,"While I was drawing the picture of happiness, I thought of my family and I drew my family my mother, father, brother, me and a huge emoji",3.7557,3.062,0.9848,0.7043,High,3.4525,3.4697,0.2642,-0.0649,Mid,Happy

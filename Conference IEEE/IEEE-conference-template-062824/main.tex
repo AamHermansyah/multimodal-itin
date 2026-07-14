@@ -1,0 +1,610 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% This work was typeset using the IEEE conference template (version 06/2024).
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{url}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+% ---------------------------------------------------------------
+\begin{document}
+
+\title{Integrating Valence--Arousal into an Image--Text Interaction
+Network for Emotion Classification of Children's Drawings and
+Reflective Texts}
+
+\author{%
+  \IEEEauthorblockN{Anonymous Authors}
+  \IEEEauthorblockA{%
+    \textit{Blind Review}\\
+    \textit{Paper under double-blind review}}
+}
+
+\maketitle
+
+% ---------------------------------------------------------------
+\begin{abstract}
+This paper proposes a multimodal architecture that integrates a
+continuous Valence--Arousal (VA) signal into a modified Image--Text
+Interaction Network (ITIN) for happiness--sadness classification of
+children's drawings paired with reflective texts. On the KIDO dataset
+(10,860 samples, ages~6--14), a RoBERTa-based regressor trained on
+EmoBank extracts a Valence--Arousal signal from each reflective text, 
+which is then projected to 64 dimensions.
+An ink-based region detector replaces conventional Faster~R-CNN to handle
+sparse and abstract sketches, while frozen BERT plus BiGRU encodes the
+textual modality. Two-stage QKV cross-attention with adaptive gating
+(TARGet) fuses the visual and textual streams, and a dual-branch
+classifier combines image and text logits with a 0.7/0.3 weighting.
+The full model achieves 97.06\% accuracy, F1-Macro of 0.9706, and an
+Expected Calibration Error (ECE) of 0.0262 on 1,632 held-out samples.
+A six-scenario ablation study reveals that VA is the only single addition
+that improves the baseline (+0.37~pp) and acts as a catalyst enabling the
+remaining components to deliver a joint gain of +0.55~pp, corresponding to
+a 15.8\% relative error reduction. The continuous VA coordinates are further
+mapped into eight Russell-style emotion labels, providing practitioners a
+richer affective profile than a binary verdict alone.
+\end{abstract}
+
+\begin{IEEEkeywords}
+ablation study, affective computing, continuous sentiment prediction,
+cross-modal attention, multimodal learning, valence--arousal regression,
+visual-semantic alignment
+\end{IEEEkeywords}
+
+% ---------------------------------------------------------------
+\section{Introduction}
+
+Emotion is a complex set of synchronized changes that arise as a
+response to the appraisal of a stimulus event relevant to the individual's
+central concerns \cite{scherer2005emotions}. In affective computing,
+emotion representation has gradually shifted from discrete categorical
+labels toward dimensional models such as the Valence--Arousal (VA)
+space, which encodes affect along continuous axes of pleasantness and
+activation \cite{boateng2022okay}. Dimensional models are more expressive
+because every emotion can be located along varying levels of valence and
+arousal \cite{pinto2019biosignal}, and such expressiveness is particularly
+important when working with children, whose affective states are complex
+but whose verbal communication channels are still limited.
+
+Children's drawings provide a non-invasive window onto cognitive and
+affective lives \cite{driessnack2005children}. Through scribbles and
+sketches, children portray what they feel and know about their
+surrounding reality \cite{quaglia2015new}. Several studies have confirmed
+that basic emotions can be conveyed through graphical cues such as size,
+configuration, and spatial arrangement in human-figure drawings
+\cite{brechet2007expression,burkitt2007effects}. However, traditional
+analysis by trained professionals is subjective and time-consuming,
+which makes AI-assisted interpretation a promising alternative
+\cite{khlaif2025ai}. Color usage in children's drawings is often
+unreliable because it is modulated by personal preference
+\cite{crawford2012children}, so a paired reflective text provides a
+complementary verbal channel that helps disambiguate abstract visual
+content \cite{ciftci2025emotion,moula2021making}.
+
+\c{C}ift\c{c}i et al. \cite{ciftci2025emotion} introduced KIDO, a dataset
+of 10,860 scanned drawings from 5,430 Turkish elementary and middle-school
+students paired with short reflective texts. Their experiments showed that
+DenseNet121 reached F1 of 79.03\% on the visual modality and ALBERT
+reached 97.47\% accuracy on text, but the two modalities were processed
+independently, leaving cross-modal interactions entirely unexplored. A
+more integrated alternative is the Image--Text Interaction Network (ITIN)
+of Zhu et al. \cite{zhu2022multimodal}, which aligns affective image
+regions with relevant words through cross-modal attention and adaptive
+gating and reaches 75.19\% accuracy on MVSA-Single. ITIN, however, was
+designed for discrete sentiment on social-media imagery and never
+integrated continuous affective intensity, leaving the dimensional
+structure of emotion unexploited.
+
+Building on these observations, this paper proposes a multimodal
+architecture for emotion classification of children's drawings that
+integrates a continuous Valence--Arousal feature into a modified ITIN.
+The specific contributions are: (i)~an end-to-end pipeline tailored to
+abstract children's drawings, including a domain-specific ink-based region
+detector that replaces the COCO-trained Faster~R-CNN; (ii)~a
+RoBERTa-based VA regressor trained on EmoBank \cite{buechel2017emobank}
+that injects a continuous affective signal into the multimodal classifier;
+(iii)~two-stage cross-attention with adaptive gating (TARGet) and a
+dual-branch logit-level fusion that strengthen cross-modal alignment; and
+(iv)~a six-scenario ablation study confirming that the continuous VA
+signal acts as a catalyst enabling all other components to deliver a
+joint performance gain.
+
+% ---------------------------------------------------------------
+\section{Related Work}
+
+\subsection{Valence--Arousal Representation}
+
+Russell's Circumplex Model \cite{boateng2022okay} places emotions in a
+two-dimensional plane whose horizontal axis is \textit{valence}
+(pleasantness vs.\ unpleasantness) and vertical axis is
+\textit{arousal} (activation level), capturing subtle gradations that
+purely categorical schemes cannot express \cite{bautista2025speech}.
+Continuous VA prediction from text typically combines a
+transformer-based language encoder with a regression head
+\cite{mendes2023quantifying}. EmoBank \cite{buechel2017emobank} provides
+VAD annotations on a continuous 1--5 scale and has become the standard
+benchmark for sentence-level dimensional regression
+\cite{lee2022chinese}. The concordance correlation coefficient (CCC)
+\cite{hutson2021robust} is the preferred metric because it jointly
+penalizes correlation, mean shift, and variance mismatch.
+
+\subsection{Image--Text Interaction and Multimodal Fusion}
+
+ITIN \cite{zhu2022multimodal} aligns fine-grained image regions with
+words using Faster~R-CNN (ResNet101) and BERT-Base + BiGRU, then applies
+cross-modal attention and adaptive gating, outperforming the multi-view
+attentional baseline MVAN \cite{yang2021image}. Cross-modal attention
+\cite{vaswani2023attention} extends scaled dot-product attention by
+drawing queries from one modality and keys/values from the other:
+
+\begin{equation}
+  \mathrm{Attn}(Q,K,V) = \mathrm{softmax}\!\left(\frac{QK^{\top}}{\sqrt{d_k}}\right)V,
+  \label{eq:attn}
+\end{equation}
+
+\noindent enabling fine-grained alignment between heterogeneous
+representations \cite{chen2021more,zheng2022cross}. Multimodal fusion
+strategies are classified as early, late, or hybrid
+\cite{baltrusaitis2018multimodal}; in dual-branch classifiers, weighted
+logit fusion allows each modality to retain an independent decision space
+\cite{ye2025sentiment}. The two-stage attention of TAG-fusion
+\cite{zhang2025tag} further separates interaction into intra-modal
+strengthening and cross-modal refinement, which motivates the TARGet
+module proposed here. On the textual side, BiGRU
+\cite{cho2014learning,han2022attention} combines forward and backward
+GRU passes to capture bidirectional context for every token, and the
+contextualized BERT encoder \cite{devlin2019bert} provides rich token
+embeddings.
+
+\subsection{Children's Drawings and Region Detection}
+
+Children's drawings convey affective content through visual cues such
+as size, configuration, and color \cite{burkitt2007effects,cherney2006children},
+while the accompanying reflective text provides a complementary verbal
+channel \cite{ciftci2025emotion,moula2021making}. Standard object
+detectors trained on COCO fail on sparse abstract sketches because the
+content is non-figurative; ink-based detection via grayscale
+binarization, morphological operations, contour extraction, and
+bounding-box scoring has been shown to be more appropriate for this
+domain \cite{lee2025interpretable,mahadevkar2024enhancement}. The
+ink-density component (weighted at $\alpha_r=0.7$) is prioritized
+because ink density is among the most informative visual features for
+analyzing children's drawings \cite{nath2025pencils}, consistent with
+visual-stream dominance in emotion classification of visual artworks
+\cite{bose2021understanding}. Because cross-cultural studies show that
+the visual vocabulary of children's drawings is largely universal
+\cite{restoy2022draw}, a dataset collected in one country can still
+serve as a meaningful basis for analysis elsewhere.
+
+% ---------------------------------------------------------------
+\section{Materials and Methods}
+
+\subsection{Datasets}
+
+The primary dataset is \textbf{KIDO} \cite{ciftci2025emotion}, a public
+corpus of 10,860 scanned drawings paired with reflective texts from
+5,430 elementary and middle-school students (ages~6--14), labeled as
+\textit{Happiness} or \textit{Sadness}. Table~\ref{tab:kido} summarizes
+the data splits used in this work.
+
+\begin{table}[t]
+  \caption{KIDO dataset splits and class distribution.}
+  \label{tab:kido}
+  \centering
+  \begin{tabular}{lrrr}
+    \toprule
+    \textbf{Split} & \textbf{Happiness} & \textbf{Sadness} & \textbf{Total} \\
+    \midrule
+    Train      & 3,916 & 3,928 & 7,844 \\
+    Validation & 698   & 686   & 1,384 \\
+    Test       & 816   & 816   & 1,632 \\
+    \midrule
+    \textbf{Total} & \textbf{5,430} & \textbf{5,430} & \textbf{10,860} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The secondary dataset is \textbf{EmoBank} \cite{buechel2017emobank}, an
+English corpus of approximately 10,000 sentences annotated on continuous
+Valence, Arousal, and Dominance scales (1--5). Only Valence and Arousal
+are used, preserving the standard train/dev/test split.
+
+\subsection{Stage~1: Valence--Arousal Regressor}
+
+The VA regressor predicts a continuous (Valence,\,Arousal) pair for each
+reflective text and is trained on EmoBank before ITIN training because
+its output becomes an input feature for Stage~2. As illustrated in
+Fig.~\ref{fig:va_regressor}, the text is tokenized with the RoBERTa
+tokenizer (\texttt{max\_length}~=~128) and encoded by RoBERTa-base
+\cite{liu2019roberta}. The contextualized \texttt{[CLS]} representation
+is projected by a single linear layer into a two-dimensional output. The
+model is optimized with the hybrid loss
+
+\begin{equation}
+  \mathcal{L} = \alpha\,\rho_c + (1-\alpha)\,\mathrm{MSE},
+  \label{eq:loss}
+\end{equation}
+
+\noindent where $\alpha = 0.5$. The CCC term $\rho_c$ \cite{hutson2021robust}
+simultaneously penalizes correlation error, mean shift, and variance
+mismatch, while the MSE term penalizes absolute prediction error.
+Training uses AdamW at a learning rate of $1\!\times\!10^{-5}$,
+weight decay of 0.01, batch size of 16, and 10 epochs with linear
+warmup (seed~=~42). The best checkpoint is selected on the EmoBank
+validation set by the lowest total MSE subject to a high mean CCC.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.7\textwidth]{va_regressor.png}
+  \caption{VA Regressor architecture: RoBERTa-base encoder with a
+           linear regression head predicting (Valence, Arousal) from
+           the \texttt{[CLS]} token representation.}
+  \label{fig:va_regressor}
+\end{figure*}
+
+\subsection{Stage~2: Modified ITIN Architecture}
+
+\subsubsection{Image and Text Preprocessing}
+
+Each drawing is processed by an ink-based region detector tailored for
+abstract children's sketches, illustrated in Fig.~\ref{fig:inkbased}.
+The nine-step pipeline: (1)~load the image in BGR;
+(2)~convert to grayscale; (3)~apply auto-invert so that ink becomes
+bright foreground (if mean intensity $>127$); (4)~binarize with
+Otsu thresholding; (5)~refine by morphological closing to
+repair broken strokes; (6)~clean by morphological opening to remove
+isolated noise; (7)~identify external contours, discard bounding boxes
+smaller than 300~px$^2$, and score each remaining region;
+(8)~merge overlapping bounding boxes with an IoU threshold of 0.15;
+(9)~retain the top $K=36$ regions.
+The per-region score in step~7 is defined as
+
+\begin{equation}
+  S_r = \alpha_r\,R_{\mathrm{ink}} + (1-\alpha_r)\,\min\!\bigl(1.0,\,R_{\mathrm{area}}\cdot\beta\bigr),
+  \label{eq:score}
+\end{equation}
+
+\noindent with $\alpha_r = 0.7$ and $\beta = 5.0$. The top $K=36$
+regions are cropped, resized to $224\!\times\!224$, normalized with
+ImageNet statistics, and embedded with ResNet50 to produce a
+$K\!\times\!2048$ region feature tensor. A separate ResNet18 backbone
+applied to the full $224\!\times\!224$ image produces a 512-dimensional
+global visual context. Texts are cleaned, lower-cased, BERT-tokenized
+\cite{devlin2019bert} (\texttt{max\_length}~=~128), and their VA
+coordinates projected into a 64-dimensional feature via
+\texttt{Linear\,$\rightarrow$\,ReLU\,$\rightarrow$\,Dropout(0.1)}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{process_inkbased.png}
+  \caption{Ink-based region detection pipeline applied to a KIDO
+           drawing: (1)~Original image; (2)~Grayscale; (3)~Auto-invert
+           (ink as foreground); (4)~Otsu binarization;
+           (5)~Morphological closing; (6)~Morphological opening;
+           (7)~Region detection and scoring; (8)~Bounding-box merging
+           (IoU\,=\,0.15); (9)~Top-$K$ regions.}
+  \label{fig:inkbased}
+\end{figure}
+
+\subsubsection{End-to-End Architecture}
+
+Fig.~\ref{fig:itin} shows the complete pipeline. The text path uses
+frozen BERT-base followed by a BiGRU
+\cite{cho2014learning,han2022attention} whose forward and backward
+hidden states are averaged to produce token-level features and a
+mean-pooled text context vector.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.8\textwidth]{itin.png}
+  \caption{End-to-end architecture of the proposed ITIN with VA
+           integration. Region detection, BERT\,+\,BiGRU encoding,
+           VA projection, two-stage cross-modal interaction
+           (\textbf{TARGet}), and dual-branch classification are
+           shown in a single diagram.}
+  \label{fig:itin}
+\end{figure*}
+
+The cross-modal fusion module \textbf{TARGet} (\textbf{T}wo-stage
+\textbf{A}daptive \textbf{R}efinement \textbf{G}a\textbf{t}ed
+cross-attention) implements four sub-stages inspired by TAG-fusion
+\cite{zhang2025tag}. \textbf{Stage~1} computes two QKV cross-modal
+attentions (Eq.~\eqref{eq:attn}) with separate query/key projections
+per modality. \textbf{Stage~2} refines those alignments with another
+pair of QKV attentions on the weighted features. \textbf{Stage~3}
+applies L2-normalized cosine adaptive gates
+
+\begin{equation}
+  g = \sigma\!\left(\hat{v}^{\top}\hat{f}\right),
+  \label{eq:gate}
+\end{equation}
+
+\noindent where $\hat{v}$ and $\hat{f}$ denote L2-normalized vectors
+of one modality and its cross-fused counterpart; this gate suppresses
+misaligned region--word pairs and amplifies well-aligned ones.
+\textbf{Stage~4} concatenates each modality with its cross-fused
+counterpart and gate, applies a residual MLP, and reduces the sequence
+via learned attention pooling (SummaryAttn) into two fixed-size vectors
+$\mathbf{out}_{\mathrm{img}}, \mathbf{out}_{\mathrm{txt}} \in
+\mathbb{R}^{1024}$.
+
+The dual-branch classifier \cite{ye2025sentiment} feeds Branch~A
+(image) the concatenation of the 1,024-d fused image vector, 512-d
+global visual context, and 64-d VA feature (total 1,600-d); Branch~B
+(text) concatenates the 1,024-d fused text vector, 1,024-d mean-pooled
+text context, and 64-d VA feature (total 2,112-d). Final logits follow
+weighted fusion
+
+\begin{equation}
+  \mathbf{logits}_{\mathrm{final}} = w_A\,\mathbf{logits}_A +
+  w_B\,\mathbf{logits}_B,
+  \label{eq:fusion}
+\end{equation}
+
+\noindent with $w_A=0.7$ and $w_B=0.3$, reflecting the drawing as the
+primary expressive medium for children, consistent with multimodal
+emotion classification research that assigns substantially higher
+weights to visual streams \cite{bose2021understanding}. Beyond the
+binary verdict,
+continuous VA coordinates are discretized by adaptive z-score thresholds
+into eight Russell-style descriptive labels as shown in
+Table~\ref{tab:valabels}.
+
+\begin{table}[t]
+  \caption{Mapping from continuous (Valence, Arousal) z-score levels
+           to eight Russell-style descriptive labels.}
+  \label{tab:valabels}
+  \centering
+  \begin{tabular}{llc}
+    \toprule
+    \textbf{Valence} & \textbf{Arousal} & \textbf{Label} \\
+    \midrule
+    High & High & Excited  \\
+    High & Mid  & Happy    \\
+    High & Low  & Relaxed  \\
+    Mid  & High & Angry    \\
+    Mid  & Low  & Calm     \\
+    Low  & High & Tense    \\
+    Low  & Mid  & Sad      \\
+    Low  & Low  & Depressed\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection{Training Protocol}
+
+The ITIN is trained with cross-entropy loss against binary ground truth
+(\textit{Happiness}~=~0, \textit{Sadness}~=~1) using AdamW
+\cite{loshchilov2019decoupled} and a StepLR scheduler
+(step~=~10, $\gamma=0.1$) for 29 epochs. Hyperparameters: learning rate
+$1\!\times\!10^{-4}$, weight decay $1\!\times\!10^{-5}$, batch size~16,
+dropout~0.2, region count $K=36$, image feature dimensionality 2,048,
+embedding and hidden size 1,024, VA projection dimensionality 64. BERT
+is kept frozen throughout training, and all random components are seeded
+at~42. Pre-computed region features (\texttt{.npz}) and VA values
+(\texttt{.csv}) are streamed through a single DataLoader so that the
+full multimodal triple is consumed jointly at every step. The best
+checkpoint (\texttt{itin\_best.pt}) is selected by the highest
+validation accuracy and is used unchanged in the final evaluation.
+
+\subsection{Ablation Design}
+
+Six scenarios are trained with identical hyperparameters on the same
+splits. Scenario~1 (S1) reproduces the original ITIN baseline
+\cite{zhu2022multimodal} on KIDO using Faster~R-CNN regions ($m=2$),
+Adam optimizer, and single-stage attention. Scenarios~2--5 each add
+one component on top of the ink-based backbone: S2~adds VA features;
+S3~adds two-stage QKV attention; S4~adds the dual-branch classifier;
+S5~adds residual connection and SummaryAttn. Scenario~6 (S6) enables
+all components simultaneously and switches the optimizer to AdamW.
+All experiments are run on a laptop with an Intel Core i5-11400H CPU,
+16~GB RAM, and an NVIDIA GeForce RTX~3050 Laptop GPU (4~GB VRAM).
+
+% ---------------------------------------------------------------
+\section{Results and Discussion}
+
+\subsection{VA Regressor Performance}
+
+The regressor is trained for 10 epochs on EmoBank. The validation MSE
+drops sharply between epochs~1--2, decreases gradually, and reaches
+its minimum at epoch~5 (selected as best checkpoint based on total
+validation MSE; small later fluctuations are typical of fine-tuning).
+The best checkpoint attains MSE\,=\,0.0642, CCC\,=\,0.7691 for
+Valence and MSE\,=\,0.0731, CCC\,=\,0.5196 for Arousal, with no
+test--validation gap exceeding 0.04~CCC. The systematic gap between
+Valence CCC ($\approx$\,0.76) and Arousal CCC ($\approx$\,0.52)
+reflects the EmoBank distribution: the broad spread of Valence
+(Std\,$\approx$\,0.98) provides a much stronger training signal than
+the narrow concentration of Arousal (Std\,$\approx$\,0.26).
+
+When the best checkpoint is applied to KIDO, Valence cleanly separates
+the two classes (mean \textit{Happiness}~=~3.95 vs.\ mean
+\textit{Sadness}~=~2.17, Cohen's $d\approx4.53$), while Arousal means
+differ by only 0.14 points. Fig.~\ref{fig:va_scatter} confirms that
+\textit{Happiness} and \textit{Sadness} form well-separated clusters
+along the Valence axis but largely overlap along Arousal.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.6\columnwidth]{va_scatter.png}
+  \caption{Per-sample (Valence, Arousal) distribution on the KIDO test
+           set. Happiness and Sadness are clearly separated along the
+           Valence axis but overlap on Arousal.}
+  \label{fig:va_scatter}
+\end{figure}
+
+Discretizing the continuous VA into Russell-style labels (Table~\ref{tab:valabels})
+reveals that \textit{Happiness} is dominated by \textit{Excited}
+(53.2\%) and \textit{Happy} (27.0\%), while \textit{Sadness} is
+dominated by \textit{Sad} (37.4\%), \textit{Depressed} (29.1\%), and
+\textit{Tense} (19.1\%), as shown in Fig.~\ref{fig:va_label_dist}.
+This distributional richness cannot be captured by any binary scheme.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.83\columnwidth]{va_label_dist.png}
+  \caption{Distribution of the eight VA-derived Russell-style labels per
+           class over the full KIDO dataset (Train + Test).}
+  \label{fig:va_label_dist}
+\end{figure}
+
+\subsection{ITIN Training and Evaluation}
+
+Fig.~\ref{fig:training} shows the training trajectory over 29 epochs.
+The training loss decreases by 99.67\% in three clearly distinguishable
+phases that follow the StepLR drops at epochs~10 and~20. Validation
+accuracy fluctuates within a narrow 96.03--97.33\% band; the highest
+value (97.33\%) is reached at epoch~17, which becomes the final
+checkpoint. BERT freezing contributes to training stability.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{training_curves.png}
+  \caption{Training loss (left) and validation accuracy (right) of the
+           full ITIN model over 29 epochs. Three learning-rate phases
+           from StepLR are visible.}
+  \label{fig:training}
+\end{figure}
+
+On the 1,632-sample test set, the final checkpoint attains the
+performance reported in Table~\ref{tab:classification}. The model
+achieves 97.06\% accuracy with a remarkably balanced per-class behavior
+(only 0.0002 difference in F1 between the two classes). Of 1,632
+samples, only 48 are misclassified (21 false negatives, 27 false
+positives). ECE\,=\,0.0262 indicates mild
+over-confidence, which is common to deep classifiers without explicit
+temperature scaling \cite{guo2017calibration}.
+
+\begin{table}[t]
+  \caption{Classification report on the KIDO test set (full model, S6).}
+  \label{tab:classification}
+  \centering
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Class} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{Support} \\
+    \midrule
+    Happiness  & 0.9672 & 0.9743 & 0.9707 & 816 \\
+    Sadness    & 0.9741 & 0.9669 & 0.9705 & 816 \\
+    \midrule
+    Macro avg  & 0.9706 & 0.9706 & 0.9706 & 1,632 \\
+    \textbf{Accuracy} & \multicolumn{3}{c}{\textbf{0.9706}} & \textbf{1,632} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Ablation Study}
+
+Table~\ref{tab:ablation} reports the six ablation scenarios. VA features
+are the only single addition that improves the baseline (+0.37~pp, S2);
+two-stage attention (S3, $-$0.19~pp), dual-branch fusion (S4,
+0.00~pp), and residual\,+\,SummaryAttn (S5, $-$0.06~pp) are flat or
+marginally below baseline individually. When all components are
+activated together (S6), accuracy jumps to 97.06\% (+0.55~pp;
+15.8\% relative error reduction). This reveals a clear
+\textit{synergy effect}: two-stage attention and dual-branch fusion
+increase model capacity but overfit or dilute the discriminative signal
+without an affective anchor. The VA feature provides that anchor: by
+injecting a low-dimensional semantically meaningful representation into
+both branches, it gives the alignment and gating mechanisms a target
+around which to organize cross-modal attention. The slight ECE increase
+from 0.0135 (S1) to 0.0262 (S6) reflects higher model capacity and
+remains small in absolute terms.
+
+\begin{table}[t]
+  \caption{Ablation results on the KIDO test set. $\Delta$Acc is
+           relative to S1. Bold marks the full model (S6).}
+  \label{tab:ablation}
+  \centering
+  \begin{tabular}{lcccccc}
+    \toprule
+    \textbf{S} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{ECE} & \textbf{$\Delta$Acc} \\
+    \midrule
+    S1 & 96.51\% & 0.9653 & 0.9651 & 0.9651 & 0.0135 & ---          \\
+    S2 & 96.88\% & 0.9688 & 0.9688 & 0.9687 & 0.0249 & +0.37 pp     \\
+    S3 & 96.32\% & 0.9633 & 0.9632 & 0.9632 & 0.0171 & $-$0.19 pp   \\
+    S4 & 96.51\% & 0.9653 & 0.9651 & 0.9651 & 0.0278 & 0.00 pp      \\
+    S5 & 96.45\% & 0.9648 & 0.9645 & 0.9645 & 0.0274 & $-$0.06 pp   \\
+    \textbf{S6} & \textbf{97.06\%} & \textbf{0.9706} & \textbf{0.9706} & \textbf{0.9706} & \textbf{0.0262} & \textbf{+0.55 pp} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Comparison and Error Analysis}
+
+On KIDO, \c{C}ift\c{c}i et al. \cite{ciftci2025emotion} reported best
+unimodal results of DenseNet121 (F1\,=\,79.03\%) and ALBERT
+(accuracy\,=\,97.47\%). The proposed model reaches 97.06\% accuracy
+($-$0.41~pp below the strongest unimodal text result, $+$18.03~pp
+above the best image-only result), with the fairer gain of $+$0.55~pp
+over the multimodal ITIN baseline (S1). Compared with the original ITIN
+on MVSA-Single (75.19\% accuracy on a three-class sentiment task), the
+numbers are not directly comparable but validate that the architecture
+transfers successfully from natural social-media imagery to abstract
+children's drawings. To our knowledge, this is the first published
+architecture integrating continuous Valence--Arousal into an image--text
+interaction network specifically for children's drawings.
+
+A qualitative examination of the 48 misclassified samples reveals two
+dominant error patterns. \textbf{False negatives} (21 cases) are
+dominated by samples whose reflective text falls in or below an
+ambiguous Valence band (V\,$\in$\,[2.82,\,3.42]); for example, ``\textit{We
+were so scared we quickly got in the car}'' (V\,=\,2.09) is labeled
+\textit{Happiness} in KIDO but the VA signal honestly reports a strongly
+negative polarity. \textbf{False positives} (27 cases) exhibit the
+symmetric pattern: many \textit{Sadness} labels are attached to
+drawings whose text is poetic or future-oriented --- ``\textit{Surely
+one day everyone will be happy}'' (V\,=\,3.78) --- so the VA signal is
+strongly positive and the model follows it. This asymmetry reflects a
+recurring cognitive pattern in which children express negative feelings
+through positive language, a fundamental linguistic challenge for
+affective analysis rather than an architectural failure.
+
+% ---------------------------------------------------------------
+\section{Conclusion}
+
+This paper proposed and validated a multimodal architecture integrating
+a continuous Valence--Arousal signal into a modified Image--Text
+Interaction Network for happiness--sadness classification of children's
+drawings paired with reflective texts. The pipeline combines a
+RoBERTa-based VA regressor trained on EmoBank, an ink-based region
+detector, frozen BERT\,+\,BiGRU text encoding, two-stage QKV
+cross-attention with adaptive gating (TARGet), residual fusion with
+SummaryAttn pooling, and a dual-branch logit-level classifier.
+
+On the KIDO test set (1,632 samples), the full model achieves
+97.06\% accuracy, F1-Macro of 0.9706, and ECE of 0.0262, corresponding
+to a 15.8\% relative error reduction over the ITIN baseline. The
+ablation confirms that VA features are the only single addition that
+improves the baseline (+0.37~pp) and act as a catalyst: only when
+continuous affective information is present do two-stage attention,
+dual-branch fusion, residual connections, and SummaryAttn deliver their
+joint gain of +0.55~pp. Beyond classification, mapping (Valence,
+Arousal) to eight Russell-style labels gives practitioners a richer
+affective profile than any binary scheme can provide. The remaining
+2.94\% of errors concentrate in a Valence ambiguity band and in cases
+where children employ positive lexicalizations as a coping mechanism.
+
+Future directions include: (1)~adaptive stroke-aware region detection
+using stroke-thickness estimates in place of fixed morphological
+kernels; (2)~domain adaptation of the VA regressor with
+psychologist-annotated children's texts to strengthen the Arousal
+signal; and (3)~integration of Grad-CAM and attention visualizations to
+provide model explainability in educational and mental-health settings.
+
+% ---------------------------------------------------------------
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
